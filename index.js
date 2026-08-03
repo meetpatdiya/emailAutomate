@@ -16,6 +16,7 @@ import askAI from "./Prompt.js";
 import sendMail from "./SendEmail.js";
 import { getLeadListData, insertLeadListData } from "./leadListData.js";
 import { clientName, credentialName } from "./clientCredentails.js";
+import updateLeadStatus from "./update.js"
 import getAccessToken from "./auth.js";
 const app = express();
 
@@ -43,14 +44,17 @@ app.get("/get", async (req, res) => {
 
 app.post("/webhook", async(req, res) => {
   const token = req.query.validationToken;
+
   if (token) {
     console.log("Validation request");
     res.setHeader("Content-Type", "text/plain");
     return res.status(200).send(token);
   }
   console.log("Notification received in POST METHOD:");
+   res.status(202).send("Accepted in post")
   await getEmail(req.body.value[0].resourceData.id);
-  return res.status(202).send("Accepted in post")
+
+  return;
 });
 
 app.get("/webhook",async(req,res)=>{
@@ -98,16 +102,15 @@ async function getEmail(EmailId) {
     console.log(JSON.stringify(text));
     const dataObject = JSON.parse(text);
     console.log(dataObject);
-    await insertLeadListData(dataObject);
-    askAI(dataObject)
-
+    const emailContent = await askAI(dataObject)
+    const resId = await insertLeadListData(dataObject,emailContent);
+    await sendMail(dataObject.email,emailContent)
+    await updateLeadStatus(resId,"Sent")
   } catch (err) {
     console.log(err);
     console.error(err.response ? err.response.data : err.message);
   }
 }
-
-const footer = `<a href="https://www.linkedin.com/company/futurrizon-technologies/">Linkedin</a>`;
 
 // sendMail(emailAddress,content)
 // askAI(compnayName,companySite,industry,location,emp,firstName,jobTitle)

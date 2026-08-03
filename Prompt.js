@@ -44,6 +44,7 @@ async function askAI(dataObject) {
                 - Show that you have researched the company.
                 - Explain briefly how our solution could help their business based on their industry.
                 - End with a simple call-to-action asking if they are open to a short discussion.
+                - first write hello then firtName given then in next line give me first paragraph which has the main line then in second and last paragraph about call
                 
                 Rules:
                 1. Write in a professional and friendly tone.
@@ -64,6 +65,6 @@ async function askAI(dataObject) {
     console.log(
         response.choices[0].message.content
     );
-    // return response.choices[0].message.content
+     return response.choices[0].message.content
 }
 export default askAI

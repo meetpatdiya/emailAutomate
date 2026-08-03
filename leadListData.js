@@ -1,0 +1,58 @@
+import { credentialName,clientName } from "./clientCredentails.js";
+import dotenv from "dotenv";
+dotenv.config();
+async function getLeadListData() {
+  try {
+   const site = await clientName.api(`/sites/${process.env.HOST_NAME}:/sites/${process.env.SITE_NAME}`).get(); 
+    // console.log(site.id);
+
+const list = await clientName.api(`/sites/${process.env.SITE_ID}/lists`).get();
+
+const columns = await clientName
+  .api(`/sites/${process.env.SITE_ID}/lists/${process.env.LIST_ID}/columns`)
+  .get();
+
+console.log(columns.value.find(c => c.name === "Status"));
+const items = await clientName
+  .api(`/sites/${process.env.SITE_ID}/lists/${process.env.LIST_ID}/items`)
+  .select("id")
+  .expand("fields($select=Title,field_0,field_1,Email,field_17,field_3,field_8,field_7,field_10,Status)")
+  .filter("fields/Status eq 'Pending'")
+  .top(10)
+  .get();
+
+console.log(items.value);
+
+  } catch (err) {
+    console.error(err);
+  }
+}
+async function insertLeadListData(dataObject) {
+  try {
+   const site = await clientName.api(`/sites/${process.env.HOST_NAME}:/sites/${process.env.SITE_NAME}`).get(); 
+    console.log(site.id);
+
+const list = await clientName.api(`/sites/${process.env.SITE_ID}/lists`).get();
+
+const response = await clientName.api(`/sites/${process.env.SITE_ID}/lists/${process.env.LIST_ID}/items`)
+.post({
+      fields: {
+            Title: dataObject.title || "Practise",
+            field_0:  dataObject.firstName || "firstPractise",
+            field_1: dataObject.lastName || "secondPractise",
+            field_3:  dataObject.companyName || "compnayNam sifdfdfd ",
+            field_5:  dataObject.title || "Practise",
+            field_17:  dataObject.address || "Addrss is herer",
+            field_7:  dataObject.employees || 1,
+            Email:  dataObject.email || "temp@gmail.com",
+            Status:"Pending"
+      }
+})
+
+console.log("item added ***********")
+console.log(response);
+  } catch (err) {
+    console.error(err);
+  }
+}
+export  {getLeadListData,insertLeadListData}

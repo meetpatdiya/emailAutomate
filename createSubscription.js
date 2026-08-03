@@ -1,6 +1,6 @@
 import dotenv from "dotenv"
 dotenv.config()
-import getAccessToken from "./index.js";
+import getAccessToken from "./auth.js";
 import axios from "axios";
 async function createSubscription() {
   try {

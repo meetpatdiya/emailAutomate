@@ -18,7 +18,7 @@ const items = await clientName
   .select("id")
   .expand("fields($select=Title,field_0,field_1,Email,field_17,field_3,field_8,field_7,field_10,Status)")
   .filter("fields/Status eq 'Pending'")
-  .top(10)
+  .top(3)
   .get();
 
 console.log(items.value);
@@ -44,15 +44,18 @@ const response = await clientName.api(`/sites/${process.env.SITE_ID}/lists/${pro
             field_5:  dataObject.title || "Practise",
             field_17:  dataObject.address || "Addrss is herer",
             field_7:  dataObject.employees || 1,
+            field_10: dataObject.websiteUrl || "websiteUrl",
+            field_8: dataObject.industry || "industry",
             Email:  dataObject.email || "temp@gmail.com",
             Status:"Pending"
       }
 })
 
 console.log("item added ***********")
-console.log(response);
+
   } catch (err) {
     console.error(err);
   }
 }
+
 export  {getLeadListData,insertLeadListData}

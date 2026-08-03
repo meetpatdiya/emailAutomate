@@ -1,5 +1,5 @@
 import axios from "axios";
-import getAccessToken from "./index.js";
+import getAccessToken from "./auth.js";
 
 async function listSubscriptions() {
   const accessToken = await getAccessToken();

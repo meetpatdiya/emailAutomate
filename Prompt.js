@@ -1,4 +1,13 @@
-async function askAI(compnayName,companySite,industry,location,emp,firstName,jobTitle) {
+import { Groq } from "groq-sdk";
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const clientGroQ = new Groq({
+  apiKey: process.env.GROQ_API,
+});
+
+async function askAI(dataObject) {
     const response = await clientGroQ.chat.completions.create({
         messages: [
             {
@@ -6,25 +15,25 @@ async function askAI(compnayName,companySite,industry,location,emp,firstName,job
                 content:`You are an expert B2B cold email copywriter.
                 Generate a highly personalized cold outreach email using the information below.   
                 Company Website:
-                ${companySite}
+                ${dataObject.websiteUrl}
                 
                 Company Name:
-                ${compnayName}
+                ${dataObject.companyName}
                 
                 Industry:
-                 ${industry}
+                 ${dataObject.industry}
                 
                 Location:
-                ${location}
+                ${dataObject.address}
                 
                 Number of Employees:
-                 ${emp}
+                 ${dataObject.employees}
                 
                 Recipient Name:
-                 ${firstName}
+                 ${dataObject.firstName}
                 
                 Recipient Job Title:
-                ${jobTitle}
+                ${dataObject.title}
                 
                 Instructions:
                 - First, analyze the company website to understand what the company does.
@@ -55,6 +64,6 @@ async function askAI(compnayName,companySite,industry,location,emp,firstName,job
     console.log(
         response.choices[0].message.content
     );
-    return response.choices[0].message.content
+    // return response.choices[0].message.content
 }
 export default askAI

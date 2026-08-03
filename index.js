@@ -11,12 +11,12 @@ import nodemailer from "nodemailer";
 import multer from "multer";
 import XLSX from "xlsx";
 import axios from "axios";
+import { convert } from "html-to-text";
 import askAI from "./Prompt.js";
 import sendMail from "./SendEmail.js";
 import { getLeadListData, insertLeadListData } from "./leadListData.js";
 import { clientName, credentialName } from "./clientCredentails.js";
-import { convert } from "html-to-text";
-
+import getAccessToken from "./auth.js";
 const app = express();
 
 app.use(express.json());
@@ -41,15 +41,16 @@ app.get("/get", async (req, res) => {
   return res.status(200).json({ message: "hey there i am checking the email" });
 });
 
-app.post("/webhook", (req, res) => {
+app.post("/webhook", async(req, res) => {
   const token = req.query.validationToken;
   if (token) {
     console.log("Validation request");
     res.setHeader("Content-Type", "text/plain");
-  return  res.status(200).send(token);
+    return res.status(200).send(token);
   }
-  console.log("Notification received:");
-  getEmail(req.body.value[0].resourceData.id);
+  console.log("Notification received in POST METHOD:");
+  await getEmail(req.body.value[0].resourceData.id);
+  return res.status(202).send("Accepted in post")
 });
 
 app.get("/webhook",async(req,res)=>{
@@ -75,32 +76,6 @@ app.post("/excelfile", upload.single("excelFile"), (req, res) => {
 
 // getLeadListData();
 
-async function getAccessToken() {
-  try {
-    const response = await axios.post(
-      `https://login.microsoftonline.com/${process.env.TENANT_ID}/oauth2/v2.0/token`,
-      new URLSearchParams({
-        client_id: process.env.CLIENT_ID,
-        client_secret: process.env.CLIENT_SECRET,
-        scope: "https://graph.microsoft.com/.default",
-        grant_type: "client_credentials",
-      }),
-      {
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-      },
-    );
-
-    // console.log("✅ Access Token:");
-    // console.log(response.data.access_token);
-
-    return response.data.access_token;
-  } catch (err) {
-    console.error(err.response ? err.response.data : err.message);
-  }
-}
-
 async function getEmail(EmailId) {
   try {
     const accessToken = await getAccessToken();
@@ -124,6 +99,8 @@ async function getEmail(EmailId) {
     const dataObject = JSON.parse(text);
     console.log(dataObject);
     await insertLeadListData(dataObject);
+    askAI(dataObject)
+
   } catch (err) {
     console.log(err);
     console.error(err.response ? err.response.data : err.message);

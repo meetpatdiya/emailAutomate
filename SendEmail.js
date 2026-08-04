@@ -31,11 +31,6 @@ const sendMail = async (emailAddress, content) => {
             },
           },
         ],
-        from: {
-          emailAddress: {
-            address: "business@futurrizontech.onmicrosoft.com",
-          },
-        },
       },
     });
   } catch (err) {

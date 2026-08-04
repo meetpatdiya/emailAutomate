@@ -1,6 +1,5 @@
 import dotenv from "dotenv";
 dotenv.config();
-import nodemon from "nodemon";
 import { Client } from "@microsoft/microsoft-graph-client";
 import { ClientSecretCredential } from "@azure/identity";
 import { Groq } from "groq-sdk";
@@ -43,6 +42,7 @@ app.get("/get", async (req, res) => {
 });
 
 app.post("/webhook", async(req, res) => {
+
   const token = req.query.validationToken;
 
   if (token) {
@@ -50,21 +50,26 @@ app.post("/webhook", async(req, res) => {
     res.setHeader("Content-Type", "text/plain");
     return res.status(200).send(token);
   }
-  console.log("Notification received in POST METHOD:");
-   res.status(202).send("Accepted in post")
-  await getEmail(req.body.value[0].resourceData.id);
 
+  console.log("Notification received in POST METHOD:");
+  res.status(202).send("Accepted in post")
+  await getEmail(req.body.value[0].resourceData.id);
   return;
+
 });
 
 app.get("/webhook",async(req,res)=>{
+
 const token = req.query.validationToken;
+
   if (token) {
     console.log("Validation request");
     res.setHeader("Content-Type", "text/plain");
     return res.status(200).send(token);
   }
+
   res.sendStatus(200);
+
 })
 app.post("/excelfile", upload.single("excelFile"), (req, res) => {
   const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
@@ -81,7 +86,9 @@ app.post("/excelfile", upload.single("excelFile"), (req, res) => {
 // getLeadListData();
 
 async function getEmail(EmailId) {
+
   try {
+
     const accessToken = await getAccessToken();
     const response = await axios.get(
       `https://graph.microsoft.com/v1.0/users/${process.env.SENDER_EMAIL}/messages/${EmailId}`,
@@ -96,28 +103,45 @@ async function getEmail(EmailId) {
     // console.log(response)
 
     const body = response.data.body.content;
-    const text = convert(body)
+    let text = convert(body)
       .replace(/\u00A0/g, " ")
       .trim();
-    console.log(JSON.stringify(text));
-    const dataObject = JSON.parse(text);
-    console.log(dataObject);
+      text = text
+  .replace(/\uFEFF/g, "")          
+
+  .replace(/\u00A0/g, " ")        
+  .replace(/\r/g, "")             
+  .replace(/\n/g, " ")            
+  .replace(/\t/g, " ")            
+  .replace(/[“”]/g, '"')          
+  .replace(/[‘’]/g, "'")           
+  .replace(/\s+/g, " ")           
+  .trim();
+
+console.log("Clean JSON:");
+console.log(text);
+let dataObject;
+
+try {
+  dataObject = JSON.parse(text);
+  console.log("Parsed Object:");
+  console.log(dataObject);
+} catch (err) {
+  console.error("Invalid JSON");
+  console.error(err.message);
+  console.log(text);
+  return;
+}
     const emailContent = await askAI(dataObject)
     const resId = await insertLeadListData(dataObject,emailContent);
     await sendMail(dataObject.email,emailContent)
     await updateLeadStatus(resId,"Sent")
+
   } catch (err) {
     console.log(err);
     console.error(err.response ? err.response.data : err.message);
   }
 }
-
-// sendMail(emailAddress,content)
-// askAI(compnayName,companySite,industry,location,emp,firstName,jobTitle)
-
-const clientGroQ = new Groq({
-  apiKey: process.env.GROQ_API,
-});
 
 app.listen(3000, () => {
   console.log("The app is listening on port 3000");

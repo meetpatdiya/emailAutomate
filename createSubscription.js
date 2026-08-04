@@ -5,12 +5,12 @@ import axios from "axios";
 async function createSubscription() {
   try {
     const accessToken = await getAccessToken();
-    console.log('Access Token:',accessToken)
+    // console.log('Access Token:',accessToken)
     const response = await axios.post(
       "https://graph.microsoft.com/v1.0/subscriptions",
       {
         changeType: "created",
-        notificationUrl: "https://vvxqf49m-3000.asse.devtunnels.ms/webhook",
+        notificationUrl: "https://dk109wcz-3000.asse.devtunnels.ms/webhook",
         resource: `/users/${process.env.SENDER_EMAIL}/mailFolders('Inbox')/messages`,
         expirationDateTime: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
         clientState: "MeetSoniSecret"
@@ -22,7 +22,7 @@ async function createSubscription() {
         }
       }
     );
-    console.log(response.data);
+    // console.log(response.data);
   } catch (err) {
     console.log("Status:", err.response?.status);
     console.log(

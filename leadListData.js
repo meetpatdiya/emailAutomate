@@ -8,16 +8,11 @@ async function getLeadListData() {
 
 const list = await clientName.api(`/sites/${process.env.SITE_ID}/lists`).get();
 
-// const columns = await clientName
-//   .api(`/sites/${process.env.SITE_ID}/lists/${process.env.LIST_ID}/columns`)
-//   .get();
-// console.log(columns.value.find(c => c.name === "Status"));
-
 const items = await clientName
   .api(`/sites/${process.env.SITE_ID}/lists/${process.env.LIST_ID}/items`)
   .select("id")
-  // .expand("fields($select=Title,field_0,field_1,Email,field_17,field_3,field_8,field_7,field_10,Status,EmailContent)")
-  .expand("fields")
+  .expand("fields($select=Title,field_0,field_1,Email,field_17,field_3,field_8,field_7,field_10,Status,EmailContent)")
+  // .expand("fields")
   .filter("fields/Status eq 'Pending'")
   .top(3)
   .get();
@@ -52,9 +47,10 @@ const response = await clientName.api(`/sites/${process.env.SITE_ID}/lists/${pro
             Status:"Pending"
       }
 })
-console.log("Item ID:", response.id);
+
 console.log("item added ***********")
   return response.id
+  
   } catch (err) {
     console.error(err);
   }

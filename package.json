@@ -1,26 +1,30 @@
 {
-  "name": "server",
+  "name": "emailautomate",
   "version": "1.0.0",
-  "description": "",
+  "description": "SQL Server connected backend for Leads and LeadsEmail management",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node index.js",
+    "init-db": "node src/scripts/initDb.js"
   },
-  "keywords": [],
-  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/meetpatdiya/emailAutomate.git"
+  },
+  "keywords": [
+    "express",
+    "mssql",
+    "leads",
+    "email-automation",
+    "sql-server"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
   "dependencies": {
-    "@azure/identity": "^4.13.1",
-    "@microsoft/microsoft-graph-client": "^3.0.7",
-    "axios": "^1.19.0",
-    "cors": "^2.8.6",
-    "dotenv": "^17.4.2",
-    "express": "^5.2.1",
-    "groq-sdk": "^1.4.1",
-    "html-to-text": "^10.0.0",
-    "isomorphic-fetch": "^3.0.0",
-    "multer": "^2.2.0",
-    "nodemailer": "^9.0.3",
-    "nodemon": "^3.1.14",
-    "xlsx": "^0.18.5"
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mssql": "^11.0.1"
   }
 }

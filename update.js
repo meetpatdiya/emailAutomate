@@ -5,10 +5,10 @@ async function updateLeadStatus(itemId, newStatus) {
     
     const response = await clientName
       .api(
-        `/sites/${process.env.SITE_ID}/lists/${process.env.LIST_ID}/items/${itemId}/fields`
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${itemId}/fields`
       )
       .patch({
-        Status: newStatus,
+        ProcessingStatus: newStatus,
       });
 
     console.log("✅ Status updated successfully");

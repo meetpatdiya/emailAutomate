@@ -62,9 +62,10 @@ async function askAI(dataObject) {
         // model: "llama-3.1-8b-instant"
         model:"openai/gpt-oss-20b"
     });
-    console.log(
-        response.choices[0].message.content
-    );
+    // console.log(
+    //     response.choices[0].message.content
+    // );
+    console.log("********EMAIL CONTENT GENERATED*********")
      return response.choices[0].message.content
 }
 export default askAI

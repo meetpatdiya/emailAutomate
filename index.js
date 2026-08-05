@@ -6,14 +6,11 @@ import { Groq } from "groq-sdk";
 import "isomorphic-fetch";
 import express from "express";
 import cors from "cors";
-import nodemailer from "nodemailer";
-import multer from "multer";
-import XLSX from "xlsx";
 import axios from "axios";
 import { convert } from "html-to-text";
 import askAI from "./Prompt.js";
 import sendMail from "./SendEmail.js";
-import { getLeadListData, insertLeadListData } from "./leadListData.js";
+import { getLeadListData, insertLeadListData, insertLeadEmail } from "./leadListData.js";
 import { clientName, credentialName } from "./clientCredentails.js";
 import updateLeadStatus from "./update.js"
 import getAccessToken from "./auth.js";
@@ -32,10 +29,6 @@ app.use((req, res, next) => {
   console.log("Incoming:", req.method, req.originalUrl);
   next();
 });
-
-const storage = multer.memoryStorage();
-
-const upload = multer({ storage });
 
 app.get("/get", async (req, res) => {
   return res.status(200).json({ message: "hey there i am checking the email" });
@@ -71,17 +64,6 @@ const token = req.query.validationToken;
   res.sendStatus(200);
 
 })
-app.post("/excelfile", upload.single("excelFile"), (req, res) => {
-  const workbook = XLSX.read(req.file.buffer, { type: "buffer" });
-  const sheetName = workbook.SheetNames[0];
-  const sheet = workbook.Sheets[sheetName];
-  // Convert Excel to JSON
-  const data = XLSX.utils.sheet_to_json(sheet);
-  const rowNumber = 1;
-  const sendData = data[rowNumber - 1];
-  console.log(sendData);
-  return res.status(200).json(sendData);
-});
 
 // getLeadListData();
 
@@ -99,7 +81,7 @@ async function getEmail(EmailId) {
       },
     );
 
-    console.log("✅ Emails:\n");
+    // console.log("✅ Emails:\n");
     // console.log(response)
 
     const body = response.data.body.content;
@@ -119,7 +101,7 @@ async function getEmail(EmailId) {
   .trim();
 
 console.log("Clean JSON:");
-console.log(text);
+// console.log(text);
 let dataObject;
 
 try {
@@ -133,10 +115,11 @@ try {
   return;
 }
     const emailContent = await askAI(dataObject)
-    const resId = await insertLeadListData(dataObject,emailContent);
-    await sendMail(dataObject.email,emailContent)
-    await updateLeadStatus(resId,"Sent")
-
+    const {resId,processingStatus} = await insertLeadListData(dataObject);
+    
+    await sendMail(dataObject.email,emailContent);
+    await insertLeadEmail(emailContent,resId,processingStatus);
+    await updateLeadStatus(resId,"IntroSent");
   } catch (err) {
     console.log(err);
     console.error(err.response ? err.response.data : err.message);

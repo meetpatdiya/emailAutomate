@@ -1,6 +1,8 @@
 import axios from "axios";
 import getAccessToken from "./auth.js";
-
+import dotenv from "dotenv"
+dotenv.config()
+import {clientName} from "./clientCredentails.js"
 async function listSubscriptions() {
   const accessToken = await getAccessToken();
 
@@ -24,4 +26,5 @@ async function listSubscriptions() {
   });
 }
 
-listSubscriptions().catch(console.error);
+
+ listSubscriptions().catch(console.error);

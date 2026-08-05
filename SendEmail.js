@@ -1,17 +1,6 @@
 import { clientName } from "./clientCredentails.js";
-
+import footer from "./footer.js";
 const sendMail = async (emailAddress, content) => {
-
-  const footer = `
-<hr>
-<p>Best regards,</p>
-<p>Futurrizon Technologies</p>
-<p>
-  <a href="https://www.linkedin.com/company/futurrizon-technologies/">
-    LinkedIn
-  </a>
-</p>
-`;
 
   try {
     await clientName.api(`/users/${process.env.SENDER_EMAIL}/sendMail`).post({

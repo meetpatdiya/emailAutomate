@@ -10,7 +10,7 @@ async function createSubscription() {
       "https://graph.microsoft.com/v1.0/subscriptions",
       {
         changeType: "created",
-        notificationUrl: "https://dk109wcz-3000.asse.devtunnels.ms/webhook",
+        notificationUrl: "https://p4jj0ckf-3000.asse.devtunnels.ms/webhook",
         resource: `/users/${process.env.SENDER_EMAIL}/mailFolders('Inbox')/messages`,
         expirationDateTime: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
         clientState: "MeetSoniSecret"

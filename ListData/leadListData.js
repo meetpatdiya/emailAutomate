@@ -1,4 +1,4 @@
-import { credentialName, clientName } from "./clientCredentails.js";
+import { credentialName, clientName } from "../Authentication/clientCredentails.js";
 import dotenv from "dotenv";
 dotenv.config();
 async function getLeadListData() {
@@ -72,6 +72,23 @@ async function insertLeadListData(dataObject) {
   }
 }
 
+async function updateLeadStatus(itemId, newStatus) {
+  try {
+    
+    const response = await clientName
+      .api(
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${itemId}/fields`
+      )
+      .patch({
+        ProcessingStatus: newStatus,
+      });
+
+    console.log("✅ Status updated successfully");
+  } catch (err) {
+    console.error("Error updating item:",err);
+  }
+}
+
 async function insertLeadEmail(emailContent, LeadId, processingStatus) {
  
   let Subject = "Introduction";
@@ -115,4 +132,4 @@ async function insertLeadEmail(emailContent, LeadId, processingStatus) {
 }
 
 // getLeadListData()
-export { getLeadListData, insertLeadListData, insertLeadEmail };
+export { getLeadListData, insertLeadListData, insertLeadEmail, updateLeadStatus };

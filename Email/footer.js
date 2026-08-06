@@ -1,4 +1,4 @@
-const footer = `
+const getFooter = (unsubscribeUrl = "#") => ` 
 <div style="margin: 0; padding: 25px; font-family: Arial, sans-serif; background: #fff; color: #444;">
       <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;" />
  
@@ -50,7 +50,7 @@ const footer = `
               </a>
             </td>
             <td style="vertical-align: middle; padding-left: 12px;">
-              <a href="YOUR_UNSUBSCRIBE_LINK" style="color: #7c3aed; font-size: 15px; font-weight: bold; text-decoration: underline;">
+              <a href="${unsubscribeUrl}" style="color: #7c3aed; font-size: 15px; font-weight: bold; text-decoration: underline;">
                 Unsubscribe
               </a>
             </td>
@@ -61,4 +61,4 @@ const footer = `
       </div>
     </div>
 `
-export default footer
+export default getFooter;

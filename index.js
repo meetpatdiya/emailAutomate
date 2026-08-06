@@ -15,7 +15,13 @@ import {
   insertLeadListData,
   insertLeadEmail,
   updateLeadStatus,
+  updateLeadEmailStatus,
+  isEmailSubscribed,
 } from "./ListData/leadListData.js";
+import {
+  generateUnsubscribeToken,
+  verifyUnsubscribeToken,
+} from "./Authentication/unsubscribeToken.js";
 import {
   clientName,
   credentialName,
@@ -82,6 +88,105 @@ app.get("/webhook", async (req, res) => {
   res.sendStatus(200);
 });
 
+app.get("/unsubscribe", async (req, res) => {
+  try {
+    const token = req.query.token;
+
+    if (!token) {
+      return res.status(400).send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Unsubscribe Error</title>
+          <style>
+            body { font-family: Arial, sans-serif; text-align: center; padding: 50px; background-color: #f9fafb; color: #374151; }
+            .container { max-width: 500px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+            h1 { color: #dc2626; font-size: 24px; margin-bottom: 16px; }
+            p { font-size: 16px; line-height: 1.5; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <h1>Invalid Unsubscribe Link</h1>
+            <p>No token provided. Please make sure you clicked the full link in your email.</p>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+
+    const decoded = verifyUnsubscribeToken(token);
+
+    if (!decoded || !decoded.itemId) {
+      return res.status(400).send(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>Unsubscribe Error</title>
+          <style>
+            body { font-family: Arial, sans-serif; text-align: center; padding: 50px; background-color: #f9fafb; color: #374151; }
+            .container { max-width: 500px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+            h1 { color: #dc2626; font-size: 24px; margin-bottom: 16px; }
+            p { font-size: 16px; line-height: 1.5; }
+          </style>
+        </head>
+        <body>
+          <div class="container">
+            <h1>Invalid or Expired Link</h1>
+            <p>This unsubscribe link is invalid or has expired.</p>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+
+    await updateLeadEmailStatus(decoded.itemId, "Unsubscribed", decoded.email);
+
+    return res.status(200).send(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Unsubscribed Successfully</title>
+        <style>
+          body { font-family: Arial, sans-serif; text-align: center; padding: 50px; background-color: #f9fafb; color: #374151; }
+          .container { max-width: 500px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+          h1 { color: #16a34a; font-size: 24px; margin-bottom: 16px; }
+          p { font-size: 16px; line-height: 1.5; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>Unsubscribed Successfully</h1>
+          <p>You have successfully unsubscribed from future emails.</p>
+        </div>
+      </body>
+      </html>
+    `);
+  } catch (err) {
+    console.error("Error processing unsubscribe request:", err);
+    return res.status(500).send(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Unsubscribe Error</title>
+        <style>
+          body { font-family: Arial, sans-serif; text-align: center; padding: 50px; background-color: #f9fafb; color: #374151; }
+          .container { max-width: 500px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+          h1 { color: #dc2626; font-size: 24px; margin-bottom: 16px; }
+          p { font-size: 16px; line-height: 1.5; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <h1>Error Processing Request</h1>
+          <p>An error occurred while attempting to unsubscribe. Please try again later.</p>
+        </div>
+      </body>
+      </html>
+    `);
+  }
+});
+
 // getLeadListData();
 
 async function getEmail(EmailId) {
@@ -90,14 +195,21 @@ async function getEmail(EmailId) {
     const response = await axios.get(
       `https://graph.microsoft.com/v1.0/users/${process.env.SENDER_EMAIL}/messages/${EmailId}`,
       {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
+       headers: { Authorization: `Bearer ${accessToken}` },
       },
     );
 
-    // console.log("✅ Emails:\n");
-    // console.log(response)
+    const message = response.data;
+    const sender = message.sender?.emailAddress?.address || "";
+    const subject = message.subject || "";
+    if (
+      sender.toLowerCase().includes("postmaster") ||
+      sender.toLowerCase().includes("microsoft") ||
+      subject.toLowerCase().startsWith("undeliverable:")
+    ) {
+      console.log("Ignoring system bounce notification:", subject);
+      return;
+    }
 
     const body = response.data.body.content;
     let text = convert(body)
@@ -129,10 +241,19 @@ async function getEmail(EmailId) {
       console.log(text);
       return;
     }
+    const subscribed = await isEmailSubscribed(dataObject.email);
+    if (!subscribed) {
+      console.log(
+        `🚫 User ${dataObject.email} is unsubscribed. Skipping email processing.`,
+      );
+      return;
+    }
     const emailContent = await askAI(dataObject);
     const { resId, processingStatus } = await insertLeadListData(dataObject);
-
-    await sendMail(dataObject.email, emailContent);
+    const token = generateUnsubscribeToken(resId, dataObject.email);
+    const baseUrl = process.env.BASE_URL || "http://localhost:3000";
+    const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${token}`;
+    await sendMail(dataObject.email, emailContent,unsubscribeUrl);
     await insertLeadEmail(emailContent, resId, processingStatus);
     await updateLeadStatus(resId, "IntroSent");
   } catch (err) {
@@ -144,5 +265,3 @@ async function getEmail(EmailId) {
 app.listen(3000, () => {
   console.log("The app is listening on port 3000");
 });
-
-export default getAccessToken;

@@ -1,87 +1,114 @@
 import axios from "axios";
 import XLSX from "xlsx";
 import getAccessToken from "../Authentication/auth.js";
-import {getDeltaLink,updateDeltaLink} from "./DeltaLink.js"
-async function processUploadedFile(driveId, itemId) {
+import { getDeltaLink, updateDeltaLink } from "./DeltaLink.js";
+import { insertLeadListData } from "../ListData/leadListData.js";
+
+async function processUploadedFile() {
   try {
     const accessToken = await getAccessToken();
+    const deltaLink = await getDeltaLink();
+    const response = await axios.get(deltaLink, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
 
-//     const metadata = await axios.get(
-//       `https://graph.microsoft.com/v1.0/drives/${driveId}/root/delta`,
-//       {
-//         headers: {
-//           Authorization: `Bearer ${accessToken}`,
-//         },
-//       }
-//     );
-// console.log(metadata.data);
-// console.log("**********************************")
-// for (const item of response.data.value) {
-//     console.log(item.name);
-//     console.log(item.id);
-//     console.log(item.parentReference?.path);
-// }
-const deltaLink = await getDeltaLink()
-const response = await axios.get(deltaLink, {
-  headers: {
-    Authorization: `Bearer ${accessToken}`,
-  },
-});
-response.data.value.forEach(item => {
-  console.log({
-    id: item.id,
-    name: item.name,
-    folder: !!item.folder,
-    file: !!item.file,
-    lastModified: item.lastModifiedDateTime,
-    deleted: item.deleted
-  });
-});
-const newDeltaLink = response.data["@odata.deltaLink"];
+    for (const item of response.data.value) {
+      if (!item.file) {
+        console.log(`${item.name} is not a file`);
+        continue;
+      }
 
-if (newDeltaLink) {
-  await updateDeltaLink(newDeltaLink);
-}
-    // const file = metadata.data;
-    // console.log("File Name:", file.name);
+      if (item.deleted) {
+        console.log(`${item.name} was deleted`);
+        continue;
+      }
 
-    // const excelExtensions = [".xlsx", ".xls", ".xlsm"];
-    // const isExcel = excelExtensions.some((ext) =>
-    //   file.name.toLowerCase().endsWith(ext)
-    // );
+      const isExcel =
+        item.file.mimeType ===
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ||
+        item.name.toLowerCase().endsWith(".xlsx");
 
-    // if (!isExcel) {
-    //   console.log("Not an Excel file. Ignoring...");
-    //   return;
-    // }
+      if (!isExcel) {
+        console.log(`${item.name} is NOT an Excel file`);
+        continue;
+      }
 
-    // console.log("Excel file detected.");
+      const isModified = item.createdDateTime !== item.lastModifiedDateTime;
 
-    // const response = await axios.get(
-    //   `https://graph.microsoft.com/v1.0/drives/${driveId}/items/${itemId}/content`,
-    //   {
-    //     headers: {
-    //       Authorization: `Bearer ${accessToken}`,
-    //     },
-    //     responseType: "arraybuffer",
-    //   }
-    // );
+      if (isModified) {
+        console.log(`${item.name} was MODIFIED`);
+        continue;
+      }
 
-    // const workbook = XLSX.read(response.data, {
-    //   type: "buffer",
-    // });
+      console.log(`${item.name} is a NEW upload`);
 
-    // const sheet = workbook.Sheets[workbook.SheetNames[0]];
-    // const rows = XLSX.utils.sheet_to_json(sheet);
-    // console.log(rows);
+      const fileResponse = await axios.get(
+        `https://graph.microsoft.com/v1.0/drives/${item.parentReference.driveId}/items/${item.id}/content`,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+          },
+          responseType: "arraybuffer",
+        },
+      );
 
-    // for (const r of rows) {
-    //    await insertIntoSharePoint(r);
-    // }
+      const workbook = XLSX.read(fileResponse.data, {
+        type: "buffer",
+      });
 
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet);
+
+      console.log(`Found ${rows.length} rows in ${item.name}`);
+      console.log(`\n===== ${item.name} =====`);
+      console.table(rows);
+
+      const batchSize = 100;
+
+      for (let i = 0; i < rows.length; i += batchSize) {
+        const batch = rows.slice(i, i + batchSize);
+
+        for (const row of batch) {
+          await insertLeadListData({
+            title: row.Title,
+            firstName: row["First Name"],
+            lastName: row["Last Name"],
+            companyName: row["Company Name"],
+            department: row.Departments,
+            corporatePhone: row["Corporate Phone"],
+            employees: row["# Employees"],
+            industry: row.Industry,
+            personLinkedin: row["Person Linkedin Url"],
+            websiteUrl: row.Website,
+            compnayLinkedin: row["Company Linkedin Url"],
+            facebookUrl: row["Facebook Url"],
+            twitterUrl: row["Twitter Url"],
+            city: row.City,
+            state: row.State,
+            country: row.Country,
+            address: row["Company Address"],
+            compnayPhone: row["Companay Phone"],
+            email: row.Email,
+          });
+        }
+
+        console.log(
+          `Processed ${Math.min(i + batchSize, rows.length)} of ${rows.length} rows from ${item.name}`,
+        );
+      }
+    }
+
+    const newDeltaLink = response.data["@odata.deltaLink"];
+    console.log(newDeltaLink);
+
+    if (newDeltaLink) {
+      await updateDeltaLink(newDeltaLink);
+    }
   } catch (err) {
     console.log(err.response?.data || err.message);
   }
 }
 
-export default processUploadedFile
+export default processUploadedFile;

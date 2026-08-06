@@ -8,64 +8,69 @@ const clientGroQ = new Groq({
 });
 
 async function askAI(dataObject) {
-    const response = await clientGroQ.chat.completions.create({
-        messages: [
-            {
-                role: "user",
-                content:`You are an expert B2B cold email copywriter.
-                Generate a highly personalized cold outreach email using the information below.   
-                Company Website:
-                ${dataObject.websiteUrl}
-                
-                Company Name:
-                ${dataObject.companyName}
-                
-                Industry:
-                 ${dataObject.industry}
-                
-                Location:
-                ${dataObject.address}
-                
-                Number of Employees:
-                 ${dataObject.employees}
-                
-                Recipient Name:
-                 ${dataObject.firstName}
-                
-                Recipient Job Title:
-                ${dataObject.title}
-                
-                Instructions:
-                - First, analyze the company website to understand what the company does.
-                - Use publicly available information about the company and the recipient's role if available.
-                - If possible, mention one relevant fact about the company or the recipient that makes the email feel personalized.
-                - Do NOT invent facts. If information cannot be verified, simply don't mention it.
-                - The email should sound natural and human-written, not AI-generated.
-                - Show that you have researched the company.
-                - Explain briefly how our solution could help their business based on their industry.
-                - End with a simple call-to-action asking if they are open to a short discussion.
-                - first write hello then firtName given then in next line give me first paragraph which has the main line then in second and last paragraph about call
-                
-                Rules:
-                1. Write in a professional and friendly tone.
-                2. Keep the email under 150 words.
-                3. Do not use emojis.
-                4. Address the recipient by their first name.
-                5. If the company name is unavailable, use "your company".
-                6. If the recipient's name is unavailable, use "Hello".
-                7. Return ONLY the email body.
-                8. Do not include a subject line.
-                9. Do not use placeholders like [Company] or [Name].
-                10. Do not fabricate achievements, products, or LinkedIn details.`
-            }
-        ],
-        // model: "llama-3.1-8b-instant"
-        model:"openai/gpt-oss-20b"
-    });
-    // console.log(
-    //     response.choices[0].message.content
-    // );
-    console.log("********EMAIL CONTENT GENERATED*********")
-     return response.choices[0].message.content
+  const response = await clientGroQ.chat.completions.create({
+    messages: [
+      {
+        role: "user",
+        content: `You are an expert B2B cold email copywriter.
+ 
+Generate a personalized cold outreach email using ONLY the information provided below.
+ 
+Recipient Information:
+ 
+Company Name:
+${dataObject.companyName}
+ 
+Company Website:
+${dataObject.websiteUrl}
+ 
+Industry:
+${dataObject.industry}
+ 
+Location:
+${dataObject.address}
+ 
+Number of Employees:
+${dataObject.employees}
+ 
+Recipient Name:
+${dataObject.firstName}
+ 
+Recipient Job Title:
+${dataObject.title}
+ 
+About Futurrizon Technologies:
+ 
+Futurrizon Technologies helps businesses accelerate digital transformation using Microsoft 365, SharePoint, Power Apps, Power Automate, Power BI, Azure, AI solutions, workflow automation, document management, and custom business applications. Our goal is to help organizations automate manual processes, improve collaboration, increase productivity, and build secure, scalable business solutions.
+ 
+Instructions:
+- Use ONLY the information provided above.
+- Do not use external knowledge or make assumptions.
+- If any information is missing, simply ignore it.
+- Briefly relate one relevant Futurrizon solution to the recipient's industry or role.
+- Keep the email personalized, professional, and conversational.
+- Start with "Hello {First Name}" (or "Hello" if the name is unavailable).
+- Write exactly two short paragraphs.
+- End with a simple call-to-action asking if they would be open to a short discussion.
+ 
+Rules:
+1. Keep the email under 150 words.
+2. Do not use emojis.
+3. Do not include a subject line.
+4. Return ONLY the email body.
+5. Do not use placeholders such as [Company] or [Name].
+6. Do not fabricate facts, achievements, products, or recipient details.
+7. Mention only the most relevant Futurrizon capability instead of listing all services
+.`,
+      },
+    ],
+    // model: "llama-3.1-8b-instant"
+    model: "openai/gpt-oss-20b",
+  });
+  // console.log(
+  //     response.choices[0].message.content
+  // );
+  console.log("********EMAIL CONTENT GENERATED*********");
+  return response.choices[0].message.content;
 }
-export default askAI
+export default askAI;

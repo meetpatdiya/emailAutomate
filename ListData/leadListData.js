@@ -1,4 +1,7 @@
-import { credentialName, clientName } from "../Authentication/clientCredentails.js";
+import {
+  credentialName,
+  clientName,
+} from "../Authentication/clientCredentails.js";
 import dotenv from "dotenv";
 dotenv.config();
 async function getLeadListData() {
@@ -14,15 +17,15 @@ async function getLeadListData() {
 
     const items = await clientName
       .api(
-        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_EMAIL_ID}/items`,
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`,
       )
       .select("id")
-      .expand(
-        "fields($select=Title,field_0,field_1,Email,field_17,field_3,field_8,field_7,field_10,ProcessingStatus)",
-      )
-        //.expand("fields")
-       .filter("fields/ProcessingStatus eq 'New'")
-      .top(10)
+      // .expand(
+      //   "fields($select=Title,field_0,field_1,Email,field_17,field_3,field_8,field_7,field_10,ProcessingStatus)",
+      // )
+      .expand("fields")
+      //  .filter("fields/ProcessingStatus eq 'New'")
+      .top(5)
       .get();
 
     console.log(items.value);
@@ -31,6 +34,9 @@ async function getLeadListData() {
   }
 }
 async function insertLeadListData(dataObject) {
+  console.log("******************")
+  console.log("Object:",dataObject)
+  console.log("******************")
   try {
     const site = await clientName
       .api(`/sites/${process.env.HOST_NAME}:/sites/${process.env.SITE_NAME}`)
@@ -47,22 +53,32 @@ async function insertLeadListData(dataObject) {
       )
       .post({
         fields: {
-          Title: dataObject.title || "Practise",
-          field_0: dataObject.firstName || "firstPractise",
-          field_1: dataObject.lastName || "secondPractise",
-          field_3: dataObject.companyName || "compnayNam sifdfdfd ",
-          field_5: dataObject.title || "Practise",
-          field_17: dataObject.address || "Addrss is herer",
-          field_7: dataObject.employees || 1,
-          field_10: dataObject.websiteUrl || "websiteUrl",
-          field_8: dataObject.industry || "industry",
-          Email: dataObject.email || "temp@gmail.com",
+          Title: dataObject.title || null,
+          field_0: dataObject.firstName || null,
+          field_1: dataObject.lastName || null,
+          field_3: dataObject.companyName || null,
+          field_5: dataObject.department || null,
+          field_6:Number(dataObject.corporatePhone) || null,
+          field_7: Number(dataObject.employees) || null,
+          field_8: dataObject.industry || null,
+          field_9: dataObject.personLinkedin || null,
+          field_10: dataObject.websiteUrl || null,
+          field_11: dataObject.compnayLinkedin || null,
+          field_12: dataObject.facebookUrl || null,
+          field_13: dataObject.twitterUrl || null,
+          field_14: dataObject.city || null,
+          field_15: dataObject.state || null,
+          field_16: dataObject.country || null,
+          field_17: dataObject.address || null,
+          field_18: Number(dataObject.compnayPhone) ||null,
+          Email: dataObject.email || null,
           ProcessingStatus: "IntroSent",
+          EmailStatus:"Subscribed",
         },
       });
 
     console.log("********INSERTED IN LEAD LIST********");
-     
+
     return {
       resId: response.id,
       processingStatus: response.fields.ProcessingStatus,
@@ -74,10 +90,9 @@ async function insertLeadListData(dataObject) {
 
 async function updateLeadStatus(itemId, newStatus) {
   try {
-    
     const response = await clientName
       .api(
-        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${itemId}/fields`
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${itemId}/fields`,
       )
       .patch({
         ProcessingStatus: newStatus,
@@ -85,12 +100,11 @@ async function updateLeadStatus(itemId, newStatus) {
 
     console.log("✅ Status updated successfully");
   } catch (err) {
-    console.error("Error updating item:",err);
+    console.error("Error updating item:", err);
   }
 }
 
 async function insertLeadEmail(emailContent, LeadId, processingStatus) {
- 
   let Subject = "Introduction";
   let Sequence = 1;
   if (processingStatus == "IntroSent") {
@@ -127,9 +141,104 @@ async function insertLeadEmail(emailContent, LeadId, processingStatus) {
 
     console.log("********INSERTED IN LEAD EMAIL********");
   } catch (err) {
-    console.error(err);
+    console.log(JSON.stringify(err.body, null, 2));
+    console.log(err);
   }
 }
-
-// getLeadListData()
-export { getLeadListData, insertLeadListData, insertLeadEmail, updateLeadStatus };
+async function updateLeadEmailStatus(itemId, newStatus = "Unsubscribed", emailAddress = null) {
+  try {
+    if (itemId) {
+      await clientName
+        .api(
+          `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${itemId}/fields`
+        )
+        .patch({
+          EmailStatus: newStatus,
+        });
+      console.log(`✅ EmailStatus updated successfully to '${newStatus}' for item ${itemId}`);
+    }
+ 
+    if (emailAddress) {
+      const items = await clientName
+        .api(
+          `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`
+        )
+        .expand("fields($select=Email)")
+        .filter(`fields/Email eq '${emailAddress.replace(/'/g, "''")}'`)
+        .get();
+ 
+      if (items && items.value) {
+        for (const item of items.value) {
+          if (String(item.id) !== String(itemId)) {
+            await clientName
+              .api(
+                `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${item.id}/fields`
+              )
+              .patch({
+                EmailStatus: newStatus,
+              });
+            console.log(`✅ EmailStatus updated to '${newStatus}' for item ${item.id}`);
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Error updating EmailStatus:", err);
+    throw err;
+  }
+}
+ 
+async function isLeadSubscribed(itemId) {
+  try {
+    const item = await clientName
+      .api(
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${itemId}/fields`
+      )
+      .select("EmailStatus")
+      .get();
+ 
+    const status = item?.EmailStatus;
+    return status !== "Unsubscribed";
+  } catch (err) {
+    console.error("Error checking lead EmailStatus:", err);
+    return true;
+  }
+}
+ 
+async function isEmailSubscribed(emailAddress) {
+  try {
+    if (!emailAddress) return true;
+ 
+    const items = await clientName
+      .api(
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`
+      )
+      .expand("fields($select=Email,EmailStatus)")
+      .filter(`fields/Email eq '${emailAddress.replace(/'/g, "''")}'`)
+      .get();
+ 
+    if (items && items.value && items.value.length > 0) {
+      const isUnsubscribed = items.value.some(
+        (item) => item.fields?.EmailStatus === "Unsubscribed"
+      );
+      if (isUnsubscribed) {
+        return false;
+      }
+    }
+    return true;
+  } catch (err) {
+    console.error("Error checking subscription status by email:", err);
+    return true;
+  }
+}
+ 
+//  getLeadListData();
+export {
+  getLeadListData,
+  insertLeadListData,
+  insertLeadEmail,
+  updateLeadStatus,
+  isEmailSubscribed,
+  isLeadSubscribed,
+  updateLeadEmailStatus,
+};

@@ -20,7 +20,7 @@ const staticTwoImageBase64 = fs.readFileSync(
   { encoding: "base64" }
 );
 
-const sendMail = async (emailAddress, content) => {
+const sendMail = async (emailAddress, content, unsubscribeUrl = "#" ) => {
   try {
     await clientName.api(`/users/${process.env.SENDER_EMAIL}/sendMail`).post({
       message: {
@@ -33,7 +33,7 @@ const sendMail = async (emailAddress, content) => {
                   <img src='cid:oneImage' alt="Header image">
         <img src='cid:twoImage' alt="Header image">
 
-          ${footer}
+          ${footer(unsubscribeUrl)}
         `,
         },
         toRecipients: [

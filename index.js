@@ -10,6 +10,7 @@ import axios from "axios";
 import { convert } from "html-to-text";
 import askAI from "./Email/Prompt.js";
 import sendMail from "./Email/SendEmail.js";
+import RenderUnsubscribe from "./Email/RenderUnsubscribe.js";
 import {
   getLeadListData,
   insertLeadListData,
@@ -32,7 +33,7 @@ import {checkAndRenewSubscriptions} from "./Authentication/createSubscription.js
 const app = express();
 
 app.use(express.json());
-
+app.use(express.urlencoded({ extended: true }));
 app.use(
   cors({
     origin: "http://localhost:5173",
@@ -51,22 +52,15 @@ app.get("/get", async (req, res) => {
 
 app.post("/webhook", async (req, res) => {
   const token = req.query.validationToken;
-
+  console.log("Notification received in POST METHOD:");
   if (token) {
     console.log("Validation request");
     res.setHeader("Content-Type", "text/plain");
     return res.status(200).send(token);
   }
-
-  console.log("Notification received in POST METHOD:");
   res.status(202).send("Accepted in post");
   const notification = req.body.value[0];
-
-  console.log(notification.resource);
-  console.log(JSON.stringify(notification, null, 2));
   if (notification.resource.includes("/Messages")) {
-    console.log("hey i am inside mailbox");
-    // await getEmail(notification.resourceData.id);
     await getEmail(req.body.value[0].resourceData.id);
   } else if (notification.resource.includes("/drives")) {
     const parts = notification.resource.split("/");
@@ -88,107 +82,94 @@ app.get("/webhook", async (req, res) => {
 
   res.sendStatus(200);
 });
+const handleLeadClick = async (req, res) => {
+  const leadId = req.params.leadId;
+  const target =
+    req.query.target || req.body?.target || "https://futurrizon.com";
+
+  if (!leadId) {
+    return res.status(400).json({
+      success: false,
+      message: "leadId is required",
+    });
+  }
+   try {
+    await updateLeadStatus(leadId, "Clicked");
+
+    if (req.method === "POST") {
+      return res.status(200).json({
+        success: true,
+        leadId,
+        target,
+        message: "Lead status updated to Clicked",
+      });
+    }
+    return res.redirect(target);
+  } catch (err) {
+    console.error("Error updating lead click status:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update lead click status",
+    });
+  }
+};
+app.post("/track-click/:leadId", handleLeadClick);
+app.get("/track-click/:leadId", handleLeadClick);
 
 app.get("/unsubscribe", async (req, res) => {
   try {
     const token = req.query.token;
 
     if (!token) {
-      return res.status(400).send(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <title>Unsubscribe Error</title>
-          <style>
-            body { font-family: Arial, sans-serif; text-align: center; padding: 50px; background-color: #f9fafb; color: #374151; }
-            .container { max-width: 500px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-            h1 { color: #dc2626; font-size: 24px; margin-bottom: 16px; }
-            p { font-size: 16px; line-height: 1.5; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h1>Invalid Unsubscribe Link</h1>
-            <p>No token provided. Please make sure you clicked the full link in your email.</p>
-          </div>
-        </body>
-        </html>
-      `);
+      return res.status(400).send(
+        renderUnsubscribePage({
+          title: "Unsubscribe Error",
+          isSuccess: false,
+          badgeText: "Link Error",
+          heading: "Invalid Unsubscribe Link",
+          message: "No unsubscribe token was provided. Please ensure you clicked the full link in your email.",
+        })
+      );
     }
 
     const decoded = verifyUnsubscribeToken(token);
 
     if (!decoded || !decoded.itemId) {
-      return res.status(400).send(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <title>Unsubscribe Error</title>
-          <style>
-            body { font-family: Arial, sans-serif; text-align: center; padding: 50px; background-color: #f9fafb; color: #374151; }
-            .container { max-width: 500px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-            h1 { color: #dc2626; font-size: 24px; margin-bottom: 16px; }
-            p { font-size: 16px; line-height: 1.5; }
-          </style>
-        </head>
-        <body>
-          <div class="container">
-            <h1>Invalid or Expired Link</h1>
-            <p>This unsubscribe link is invalid or has expired.</p>
-          </div>
-        </body>
-        </html>
-      `);
+      return res.status(400).send(
+        renderUnsubscribePage({
+          title: "Unsubscribe Error",
+          isSuccess: false,
+          badgeText: "Link Expired",
+          heading: "Invalid or Expired Link",
+          message: "This unsubscribe link is invalid or has expired.",
+        })
+      );
     }
 
     await updateLeadEmailStatus(decoded.itemId, "Unsubscribed", decoded.email);
 
-    return res.status(200).send(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Unsubscribed Successfully</title>
-        <style>
-          body { font-family: Arial, sans-serif; text-align: center; padding: 50px; background-color: #f9fafb; color: #374151; }
-          .container { max-width: 500px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-          h1 { color: #16a34a; font-size: 24px; margin-bottom: 16px; }
-          p { font-size: 16px; line-height: 1.5; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Unsubscribed Successfully</h1>
-          <p>You have successfully unsubscribed from future emails.</p>
-        </div>
-      </body>
-      </html>
-    `);
+    return res.status(200).send(
+      renderUnsubscribePage({
+        title: "Unsubscribed Successfully",
+        isSuccess: true,
+        badgeText: "Preferences Updated",
+        heading: "You've Been Unsubscribed",
+        message: `Your email address <strong>${decoded.email || ''}</strong> has been successfully removed from our mailing list. You won't receive future emails from us.`,
+      })
+    );
   } catch (err) {
     console.error("Error processing unsubscribe request:", err);
-    return res.status(500).send(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Unsubscribe Error</title>
-        <style>
-          body { font-family: Arial, sans-serif; text-align: center; padding: 50px; background-color: #f9fafb; color: #374151; }
-          .container { max-width: 500px; margin: 0 auto; background: #ffffff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-          h1 { color: #dc2626; font-size: 24px; margin-bottom: 16px; }
-          p { font-size: 16px; line-height: 1.5; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <h1>Error Processing Request</h1>
-          <p>An error occurred while attempting to unsubscribe. Please try again later.</p>
-        </div>
-      </body>
-      </html>
-    `);
+    return res.status(500).send(
+      renderUnsubscribePage({
+        title: "Unsubscribe Error",
+        isSuccess: false,
+        badgeText: "Server Error",
+        heading: "Error Processing Request",
+        message: "An unexpected error occurred while attempting to process your unsubscribe request. Please try again later.",
+      })
+    );
   }
 });
-
-// getLeadListData();
 
 async function getEmail(EmailId) {
   try {
@@ -253,9 +234,10 @@ async function getEmail(EmailId) {
     const token = generateUnsubscribeToken(resId, dataObject.email);
     const baseUrl = process.env.BASE_URL || "http://localhost:3000";
     const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${token}`;
-    await sendMail(dataObject.email, emailContent,unsubscribeUrl);
-    await insertLeadEmail(emailContent, resId, processingStatus);
-    await updateLeadStatus(resId, "IntroSent");
+    const trackingUrl = `${baseUrl}/track-click/${resId}`;
+    await sendMail(dataObject.email, emailContent,unsubscribeUrl,dataObject.companyName,trackingUrl);
+    await insertLeadEmail(emailContent, resId, processingStatus,token);
+    await updateLeadStatus(resId, "F1Sent");
   } catch (err) {
     console.log(err);
     console.error(err.response ? err.response.data : err.message);
@@ -274,7 +256,7 @@ app.listen(3000,async () => {
           console.error("Subscription renewal error:", err);
         }
       },
-      10 * 60 * 1000
+      15 * 60 * 1000
     );
 
   } catch (err) {

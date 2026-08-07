@@ -1,102 +1,79 @@
-import crypto from "crypto";
-import dotenv from "dotenv";
-dotenv.config();
+  import crypto from "crypto";
+  import dotenv from "dotenv";
+  dotenv.config();
 
-const SECRET_KEY =
-  process.env.UNSUBSCRIBE_SECRET ||
-  "unsubscribe-default-secret-key-2026";
+  const ALGORITHM = "aes-256-gcm";
 
+  // Derive a consistent 32-byte (256-bit) key using SHA-256
+  const SECRET_KEY = crypto
+    .createHash("sha256")
+    .update(process.env.UNSUBSCRIBE_SECRET || "unsubscribe-default-secret-key-2026")
+    .digest();
 
-function base64UrlEncode(obj) {
-  return Buffer.from(JSON.stringify(obj))
-    .toString("base64")
-    .replace(/=/g, "")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_");
-}
+  /**
+   * Generate an encrypted, opaque unsubscribe token for an itemId and email address
+   * @param {string|number} itemId 
+   * @param {string} email 
+   * @returns {string} URL-safe encrypted token string
+   */
+  export function generateUnsubscribeToken(itemId, email) {
+    const payload = JSON.stringify({
+      itemId: String(itemId),
+      email: email || "",
+      iat: Date.now(),
+    });
 
+    const iv = crypto.randomBytes(12); // 96-bit random IV (Initialization Vector)
+    const cipher = crypto.createCipheriv(ALGORITHM, SECRET_KEY, iv);
 
-function base64UrlDecode(str) {
-  let base64 = str.replace(/-/g, "+").replace(/_/g, "/");
-  while (base64.length % 4 !== 0) {
-    base64 += "=";
+    let encrypted = cipher.update(payload, "utf8", "base64url");
+    encrypted += cipher.final("base64url");
+
+    const authTag = cipher.getAuthTag().toString("base64url"); // 128-bit Authentication Tag
+    const ivStr = iv.toString("base64url");
+
+    // Output format: iv.encryptedPayload.authTag
+    return `${ivStr}.${encrypted}.${authTag}`;
   }
-  return JSON.parse(Buffer.from(base64, "base64").toString("utf-8"));
-}
 
+  /**
+   * Decrypt and verify an encrypted unsubscribe token
+   * @param {string} token 
+   * @returns {{ itemId: string, email: string } | null} Decrypted payload object or null if invalid/tampered
+   */
+  export function verifyUnsubscribeToken(token) {
+    try {
+      if (!token || typeof token !== "string") {
+        return null;
+      }
 
-function generateSignature(str) {
-  return crypto
-    .createHmac("sha256", SECRET_KEY)
-    .update(str)
-    .digest("base64")
-    .replace(/=/g, "")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_");
-}
+      const parts = token.split(".");
+      if (parts.length !== 3) {
+        return null;
+      }
 
-/**
- * Generate a secure unsubscribe JWT/token for a given itemId and email address
- * @param {string|number} itemId 
- * @param {string} email 
- * @returns {string} Signed token
- */
-export function generateUnsubscribeToken(itemId, email) {
-  const header = { alg: "HS256", typ: "JWT" };
-  const payload = {
-    itemId: String(itemId),
-    email: email || "",
-    iat: Math.floor(Date.now() / 1000),
-  };
+      const [ivStr, encrypted, authTagStr] = parts;
 
-  const encodedHeader = base64UrlEncode(header);
-  const encodedPayload = base64UrlEncode(payload);
+      const iv = Buffer.from(ivStr, "base64url");
+      const authTag = Buffer.from(authTagStr, "base64url");
 
-  const signature = generateSignature(`${encodedHeader}.${encodedPayload}`);
-  return `${encodedHeader}.${encodedPayload}.${signature}`;
-}
+      const decipher = crypto.createDecipheriv(ALGORITHM, SECRET_KEY, iv);
+      decipher.setAuthTag(authTag);
 
-/**
- * Verify and decode an unsubscribe token
- * @param {string} token 
- * @returns {{ itemId: string, email: string } | null}
- */
-export function verifyUnsubscribeToken(token) {
-  try {
-    if (!token || typeof token !== "string") {
+      let decrypted = decipher.update(encrypted, "base64url", "utf8");
+      decrypted += decipher.final("utf8");
+
+      const payload = JSON.parse(decrypted);
+      if (!payload || !payload.itemId) {
+        return null;
+      }
+
+      return {
+        itemId: payload.itemId,
+        email: payload.email,
+      };
+    } catch (err) {
+      // Decryption or authentication check failed (e.g. invalid key, modified cipher text)
       return null;
     }
-
-    const parts = token.split(".");
-    if (parts.length !== 3) {
-      return null;
-    }
-
-    const [encodedHeader, encodedPayload, signature] = parts;
-    const expectedSignature = generateSignature(`${encodedHeader}.${encodedPayload}`);
-
-    // Timing safe comparison to protect against timing attacks
-    const sigBuffer = Buffer.from(signature);
-    const expectedSigBuffer = Buffer.from(expectedSignature);
-
-    if (
-      sigBuffer.length !== expectedSigBuffer.length ||
-      !crypto.timingSafeEqual(sigBuffer, expectedSigBuffer)
-    ) {
-      return null;
-    }
-
-    const payload = base64UrlDecode(encodedPayload);
-    if (!payload || !payload.itemId) {
-      return null;
-    }
-
-    return {
-      itemId: payload.itemId,
-      email: payload.email,
-    };
-  } catch (err) {
-    console.error("Token verification error:", err.message);
-    return null;
   }
-}

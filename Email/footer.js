@@ -1,4 +1,4 @@
-const getFooter = (unsubscribeUrl = "#") => ` 
+const getFooter = (unsubscribeUrl = "#",treckingUrl="#") => ` 
 <div style="margin: 0; padding: 25px; font-family: Arial, sans-serif; background: #fff; color: #444;">
       <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;" />
  
@@ -45,7 +45,7 @@ const getFooter = (unsubscribeUrl = "#") => `
         <table align="center" cellpadding="0" cellspacing="0" role="presentation" style="margin-top: 28px; margin-left: auto; margin-right: auto;">
           <tr>
             <td style="vertical-align: middle; padding-right: 12px;">
-              <a href="https://calendly.com/futurrizon/30min" target="_blank" style="display: inline-block; background: #2563eb; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 15px; font-weight: bold;">
+              <a href="${treckingUrl}" target="_blank" style="display: inline-block; background: #2563eb; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 15px; font-weight: bold;">
                 📅 Book a Meeting
               </a>
             </td>

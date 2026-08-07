@@ -23,7 +23,9 @@ async function createSubscription(type, resource, changeType) {
         },
       },
     );
-    console.log(type, "'s Subscription created successfully");
+    console.log("🔥 GRAPH SUBSCRIPTION CREATED:");
+    // console.log(JSON.stringify(subscription, null, 2));
+    // console.log(type, "'s Subscription created successfully");
     return response.data;
     // console.log(response.data);
   } catch (err) {
@@ -48,7 +50,7 @@ async function renewSubscription(subscriptionId) {
         },
       },
     );
-    console.log("Renewed successfully")
+    console.log("Renewed successfully");
     return response.data;
   } catch (err) {
     throw err;
@@ -65,19 +67,20 @@ async function checkAndRenewSubscriptions() {
   const now = Date.now();
 
   for (const subscription of subscriptions) {
-      if (subscription.Title === "Delta_link") {
-    continue;
-  }
+    if (subscription.Title === "Delta_link") {
+      continue;
+    }
     console.log("\nChecking:", subscription.Title);
     console.log("Resource:", subscription.ResourceType);
     console.log("Expiry:", subscription.Value);
+    // console.log("Subscription details:");
+    // console.log(JSON.stringify(subscription, null, 2));
 
-   const expiration = String(subscription.Value).trim();
-const expiry = Date.parse(expiration);
-
-console.log("Raw expiry:", JSON.stringify(subscription.Value));
-console.log("Clean expiry:", expiration);
-console.log("Parsed expiry:", expiry);
+    const expiration = String(subscription.Value).trim();
+    const expiry = Date.parse(expiration);
+    // console.log("Raw expiry:", JSON.stringify(subscription.Value));
+    // console.log("Clean expiry:", expiration);
+    // console.log("Parsed expiry:", expiry);
     if (isNaN(expiry)) {
       console.log("Invalid expiration date:", subscription.Value);
       continue;
@@ -85,50 +88,39 @@ console.log("Parsed expiry:", expiry);
 
     const remainingTime = expiry - now;
 
-    console.log(
-      "Minutes remaining:",
-      Math.floor(remainingTime / 60000)
-    );
+    console.log("Minutes remaining:", Math.floor(remainingTime / 60000));
 
     // Renew when less than 10 minutes remain
-    if (remainingTime <= 10 * 60 * 1000) {
+    if (remainingTime <= 20 * 60 * 1000) {
       try {
-        const renewed = await renewSubscription(
-          subscription.Title
-        );
+        const renewed = await renewSubscription(subscription.Title);
 
         await updateSubscription(
           subscription.itemId,
           renewed.id,
-          renewed.expirationDateTime
+          renewed.expirationDateTime,
         );
 
         console.log("Subscription renewed successfully.");
-
       } catch (err) {
-
         if (err.response?.status === 404) {
-
           console.log(
-            "Subscription expired/not found. Creating new subscription..."
+            "Subscription expired/not found. Creating new subscription...",
           );
 
           let created;
 
           if (subscription.ResourceType.startsWith("/users/")) {
-
             created = await createSubscription(
               "Mailbox",
               `/users/${process.env.SENDER_EMAIL}/mailFolders('Inbox')/messages`,
-              "created"
+              "created",
             );
-
           } else if (subscription.ResourceType.startsWith("/drives/")) {
-
             created = await createSubscription(
               "Library",
               `/drives/${process.env.LEAD_LIBRARY_ID}/root`,
-              "updated"
+              "updated",
             );
           }
 
@@ -140,25 +132,19 @@ console.log("Parsed expiry:", expiry);
           await updateSubscription(
             subscription.itemId,
             created.id,
-            created.expirationDateTime
+            created.expirationDateTime,
           );
 
           console.log("New subscription created and saved.");
-
         } else {
-
           console.log(
             "Subscription renewal error:",
-            err.response?.data || err.message
+            err.response?.data || err.message,
           );
-
         }
       }
-
     } else {
-
       console.log("Subscription is still valid. No action needed.");
-
     }
   }
 }
@@ -205,4 +191,4 @@ async function getSubscriptionDetail() {
 //   "updated",
 // );
 
-export {checkAndRenewSubscriptions}
+export { checkAndRenewSubscriptions };

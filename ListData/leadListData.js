@@ -72,13 +72,12 @@ async function insertLeadListData(dataObject) {
           field_17: dataObject.address || null,
           field_18: Number(dataObject.compnayPhone) ||null,
           Email: dataObject.email || null,
-          ProcessingStatus: "IntroSent",
+          ProcessingStatus: "New",
           EmailStatus:"Subscribed",
         },
       });
 
     console.log("********INSERTED IN LEAD LIST********");
-
     return {
       resId: response.id,
       processingStatus: response.fields.ProcessingStatus,
@@ -90,30 +89,58 @@ async function insertLeadListData(dataObject) {
 
 async function updateLeadStatus(itemId, newStatus) {
   try {
-    const response = await clientName
+   const response = await clientName
+  .api(
+    `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${itemId}/fields`
+  )
+  .patch({
+    ProcessingStatus: newStatus,
+  });
+
+if (newStatus === "F1Sent") {
+
+  const responseNew = await clientName
+    .api(
+      `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_EMAIL_ID}/items`
+    )
+    .query({
+      $filter: `fields/LeadIdLookupId eq ${itemId}`,
+    })
+    .get();
+
+  if (responseNew.value.length > 0) {
+    const emailHistoryItemId = responseNew.value[0].id;
+
+    await clientName
       .api(
-        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${itemId}/fields`,
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_EMAIL_ID}/items/${emailHistoryItemId}/fields`
       )
       .patch({
-        ProcessingStatus: newStatus,
+        Subject: "Follow-up1",
       });
 
+    console.log("Subject updated to Follow-Up1");
+  } else {
+    console.log(`No Email History item found for LeadId ${itemId}`);
+  }
+}
     console.log("✅ Status updated successfully");
   } catch (err) {
     console.error("Error updating item:", err);
   }
 }
 
-async function insertLeadEmail(emailContent, LeadId, processingStatus) {
-  let Subject = "Introduction";
+async function insertLeadEmail(emailContent, LeadId, processingStatus,token) {
   let Sequence = 1;
-  if (processingStatus == "IntroSent") {
+  let Subject = "Introduction";
+   if (processingStatus == "F1Sent") {
     Sequence = 2;
     Subject = "Follow-up1";
-  } else if (processingStatus == "F1Sent") {
+  }
+  if (processingStatus == "F2Sent") {
     Sequence = 3;
     Subject = "Follow-up2";
-  }
+  } 
 
   try {
     const site = await clientName
@@ -136,6 +163,7 @@ async function insertLeadEmail(emailContent, LeadId, processingStatus) {
           EmailContent: emailContent,
           Subject: Subject,
           Sequence: Sequence,
+          TrackingToken: token
         },
       });
 

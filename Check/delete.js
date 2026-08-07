@@ -1,5 +1,5 @@
 import axios from "axios";
-import getAccessToken from "../index.js";
+import getAccessToken from "../Authentication/auth.js";
 
 async function deleteSubscriptions() {
   const accessToken = await getAccessToken();

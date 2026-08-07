@@ -89,7 +89,7 @@ async function processUploadedFile() {
             state: row.State,
             country: row.Country,
             address: row["Company Address"],
-            compnayPhone: row["Companay Phone"],
+            compnayPhone: row["Company Phone"],
             email: row.Email,
           });
         }

@@ -28,6 +28,7 @@ import {
 } from "./Authentication/clientCredentails.js";
 import getAccessToken from "./Authentication/auth.js";
 import processUploadedFile from "./Excel/ReadExcel.js";
+import {checkAndRenewSubscriptions} from "./Authentication/createSubscription.js"
 const app = express();
 
 app.use(express.json());
@@ -204,7 +205,6 @@ async function getEmail(EmailId) {
     const subject = message.subject || "";
     if (
       sender.toLowerCase().includes("postmaster") ||
-      sender.toLowerCase().includes("microsoft") ||
       subject.toLowerCase().startsWith("undeliverable:")
     ) {
       console.log("Ignoring system bounce notification:", subject);
@@ -262,6 +262,22 @@ async function getEmail(EmailId) {
   }
 }
 
-app.listen(3000, () => {
+app.listen(3000,async () => {
   console.log("The app is listening on port 3000");
+   try {
+    await checkAndRenewSubscriptions();
+    setInterval(
+      async () => {
+        try {
+          await checkAndRenewSubscriptions();
+        } catch (err) {
+          console.error("Subscription renewal error:", err);
+        }
+      },
+      10 * 60 * 1000
+    );
+
+  } catch (err) {
+    console.error("Initial subscription check failed:", err);
+  }
 });

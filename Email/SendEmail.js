@@ -19,11 +19,10 @@ const staticTwoImageBase64 = fs.readFileSync(
   path.join(__dirname,"..", "Images", "static2.png"),
   { encoding: "base64" }
 );
-
-const sendMail = async (emailAddress, content, unsubscribeUrl = "#",companyName ,
-trackingUrl = "#"
-) => {
+  
+const sendMail = async (emailAddress, content, unsubscribeUrl = "#", companyName, trackingUrl = "#") => {
   try {
+    console.log("sendMail: trackingUrl=", trackingUrl);
     await clientName.api(`/users/${process.env.SENDER_EMAIL}/sendMail`).post({
       message: {
         subject: `A quick idea for, ${companyName} `,

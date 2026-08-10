@@ -18,6 +18,9 @@ import {
   updateLeadStatus,
   updateLeadEmailStatus,
   isEmailSubscribed,
+  doesEmailExist,
+  updateLeadEmailStatusByLeadId,
+  getFollowTwoData,
 } from "./ListData/leadListData.js";
 import {
   generateUnsubscribeToken,
@@ -30,6 +33,10 @@ import {
 import getAccessToken from "./Authentication/auth.js";
 import processUploadedFile from "./Excel/ReadExcel.js";
 import {checkAndRenewSubscriptions} from "./Authentication/createSubscription.js"
+import renderUnsubscribePage from "./Email/RenderUnsubscribe.js";
+import crypto from "crypto";
+
+const trackingToken = crypto.randomBytes(16).toString("hex");
 const app = express();
 
 app.use(express.json());
@@ -60,13 +67,18 @@ app.post("/webhook", async (req, res) => {
   }
   res.status(202).send("Accepted in post");
   const notification = req.body.value[0];
+
   if (notification.resource.includes("/Messages")) {
+
     await getEmail(req.body.value[0].resourceData.id);
+
   } else if (notification.resource.includes("/drives")) {
+
     const parts = notification.resource.split("/");
     const driveId = parts[2];
     console.log("Drive ID:", driveId);
     await processUploadedFile();
+
   }
   return;
 });
@@ -84,8 +96,7 @@ app.get("/webhook", async (req, res) => {
 });
 const handleLeadClick = async (req, res) => {
   const leadId = req.params.leadId;
-  const target =
-    req.query.target || req.body?.target || "https://futurrizon.com";
+  const target = "https://calendly.com/futurrizon/30min";
 
   if (!leadId) {
     return res.status(400).json({
@@ -93,17 +104,9 @@ const handleLeadClick = async (req, res) => {
       message: "leadId is required",
     });
   }
-   try {
-    await updateLeadStatus(leadId, "Clicked");
 
-    if (req.method === "POST") {
-      return res.status(200).json({
-        success: true,
-        leadId,
-        target,
-        message: "Lead status updated to Clicked",
-      });
-    }
+   try {
+    await updateLeadEmailStatusByLeadId(leadId, "Clicked");
     return res.redirect(target);
   } catch (err) {
     console.error("Error updating lead click status:", err);
@@ -113,8 +116,8 @@ const handleLeadClick = async (req, res) => {
     });
   }
 };
-app.post("/track-click/:leadId", handleLeadClick);
-app.get("/track-click/:leadId", handleLeadClick);
+app.post("/track-click/:leadId/a83f91c7e52b4d8f9a1c23e7d91f5a42",handleLeadClick);  
+app.get("/track-click/:leadId/a83f91c7e52b4d8f9a1c23e7d91f5a42", handleLeadClick);
 
 app.get("/unsubscribe", async (req, res) => {
   try {
@@ -222,21 +225,36 @@ async function getEmail(EmailId) {
       console.log(text);
       return;
     }
+
+    if (!dataObject.email) {
+      console.log("No email found in payload. Skipping processing.");
+      return;
+    }
+ 
+    // const emailExists = await doesEmailExist(dataObject.email);
+    // if (emailExists) {
+    //   console.log(
+    //     `Email ${dataObject.email} already exists in SharePoint. Skipping storing data in SharePoint and email processing.`,
+    //   );
+    //   return;
+    // }
+
     const subscribed = await isEmailSubscribed(dataObject.email);
     if (!subscribed) {
       console.log(
-        `🚫 User ${dataObject.email} is unsubscribed. Skipping email processing.`,
+        ` User ${dataObject.email} is unsubscribed. Skipping email processing.`,
       );
       return;
     }
+
     const emailContent = await askAI(dataObject);
     const { resId, processingStatus } = await insertLeadListData(dataObject);
-    const token = generateUnsubscribeToken(resId, dataObject.email);
+    const unsubscribeToken = generateUnsubscribeToken(resId, dataObject.email);
     const baseUrl = process.env.BASE_URL || "http://localhost:3000";
-    const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${token}`;
-    const trackingUrl = `${baseUrl}/track-click/${resId}`;
-    await sendMail(dataObject.email, emailContent,unsubscribeUrl,dataObject.companyName,trackingUrl);
-    await insertLeadEmail(emailContent, resId, processingStatus,token);
+    const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${unsubscribeToken}`;
+    const trackingUrl = `${baseUrl}/track-click/${resId}/a83f91c7e52b4d8f9a1c23e7d91f5a42`;
+    await sendMail(dataObject.email, emailContent, unsubscribeUrl, dataObject.companyName, trackingUrl);
+    await insertLeadEmail(emailContent, resId, processingStatus, unsubscribeToken);
     await updateLeadStatus(resId, "F1Sent");
   } catch (err) {
     console.log(err);

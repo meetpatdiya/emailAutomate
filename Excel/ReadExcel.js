@@ -37,6 +37,9 @@ async function processUploadedFile() {
 
       const isModified = item.createdDateTime !== item.lastModifiedDateTime;
 
+      console.log(
+        `Item: ${item.name}, Created: ${item.createdDateTime}, Modified: ${item.lastModifiedDateTime}`,
+      );
       if (isModified) {
         console.log(`${item.name} was MODIFIED`);
         continue;
@@ -61,9 +64,9 @@ async function processUploadedFile() {
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json(sheet);
 
-      console.log(`Found ${rows.length} rows in ${item.name}`);
-      console.log(`\n===== ${item.name} =====`);
-      console.table(rows);
+      // console.log(`Found ${rows.length} rows in ${item.name}`);
+      // console.log(`\n===== ${item.name} =====`);
+      // console.table(rows);
 
       const batchSize = 100;
 
@@ -101,7 +104,6 @@ async function processUploadedFile() {
     }
 
     const newDeltaLink = response.data["@odata.deltaLink"];
-    console.log(newDeltaLink);
 
     if (newDeltaLink) {
       await updateDeltaLink(newDeltaLink);

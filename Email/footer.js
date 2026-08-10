@@ -1,4 +1,4 @@
-const getFooter = (unsubscribeUrl = "#",treckingUrl="#") => ` 
+const getFooter = (unsubscribeUrl = "#", trackingUrl="#") => ` 
 <div style="margin: 0; padding: 25px; font-family: Arial, sans-serif; background: #fff; color: #444;">
       <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;" />
  
@@ -14,7 +14,7 @@ const getFooter = (unsubscribeUrl = "#",treckingUrl="#") => `
                 <span style="font-size: 14px; font-weight: bold; display: block; line-height: 1.2;">Talk with<br />Experts</span>
               </a>
             </td>
- 
+   
             <td style="padding: 0 18px; text-align: center; vertical-align: top;">
               <a href="https://futurrizon.com" target="_blank" style="text-decoration: none; color: #7c3aed; display: inline-block; width: 100%;">
                 <img src="https://cdn-icons-png.flaticon.com/512/3126/3126647.png" width="42" alt="Explore Solutions" style="display: block; margin: 0 auto 8px;" />
@@ -45,7 +45,7 @@ const getFooter = (unsubscribeUrl = "#",treckingUrl="#") => `
         <table align="center" cellpadding="0" cellspacing="0" role="presentation" style="margin-top: 28px; margin-left: auto; margin-right: auto;">
           <tr>
             <td style="vertical-align: middle; padding-right: 12px;">
-              <a href="${treckingUrl}" target="_blank" style="display: inline-block; background: #2563eb; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 15px; font-weight: bold;">
+              <a href="${trackingUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: #2563eb; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 15px; font-weight: bold;">
                 📅 Book a Meeting
               </a>
             </td>

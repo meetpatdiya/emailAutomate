@@ -4,7 +4,7 @@ import axios from "axios";
 async function getAccessToken() {
 
   try {
-    
+
     const response = await axios.post(
       `https://login.microsoftonline.com/${process.env.TENANT_ID}/oauth2/v2.0/token`,
       new URLSearchParams({

@@ -1,4 +1,4 @@
-import { getFollowTwoData, insertLeadEmail, updateLeadEmailStatus } from "../ListData/leadListData.js";
+import { getFollowTwoData, insertLeadEmail, updateLeadStatus } from "../ListData/leadListData.js";
 import sendEmail from "../Email/SendEmail.js";
 import askAI from "../Email/Prompt.js";
 import { generateUnsubscribeToken } from "../Authentication/unsubscribeToken.js";
@@ -53,7 +53,7 @@ for (const lead of followTwoData) {
       // }
 
       // try {
-      //   await updateLeadEmailStatus(id, "F2Sent");
+      //   await updateLeadStatus(id, "F2Sent");
       // } catch (err) {
       //   console.error(`Lead status update failed: ${dataObject.email}`);
       //   console.error(err.message);

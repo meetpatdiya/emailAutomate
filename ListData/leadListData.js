@@ -76,7 +76,7 @@ async function insertLeadListData(dataObject) {
           field_17: dataObject.address || null,
           field_18: Number(dataObject.compnayPhone) || null,
           Email: dataObject.email || null,
-          ProcessingStatus: "New",
+          ProcessingStatus: dataObject.processingStatus || "F1Sent",
           EmailStatus: "Subscribed",
         },
       });
@@ -462,6 +462,29 @@ const getLastEmailContent = async (LeadId) => {
     }
 };
 
+async function getNewLeadListData() {
+  try {
+    const items = await clientName
+      .api(
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`
+      )
+      .query({
+        $expand: "fields",
+        $filter: `fields/ProcessingStatus eq 'New'`,
+      })
+      .top(2)
+      .get();
+
+    return items.value || [];
+  } catch (error) {
+    console.error(
+      "Error fetching LeadList data with ProcessingStatus = New:",
+      error
+    );
+    return [];
+  }
+}
+
   //  getLeadListData();
 export {
   getLeadListData,
@@ -477,4 +500,5 @@ export {
   getLeadEmailIdByEmail,
   insertLeadReply,
   getLastEmailContent,
+  getNewLeadListData,
 };

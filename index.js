@@ -93,15 +93,28 @@ app.get("/webhook", async (req, res) => {
 });
 const handleLeadClick = async (req, res) => {
   const leadId = req.params.leadId;
-  const target = "https://calendly.com/futurrizon/30min";
+  const redirect = req.params.redirect;
+  const redirectUrls = {
+    book: "https://calendly.com/futurrizon/30min",
+    instagram: "https://www.instagram.com/futurrizon",
+    linkedin: "https://www.linkedin.com/company/futurrizon-technologies",
+    talk:"https://www.linkedin.com/in/yasheshnagori",
+    explore:"https://futurrizon.com/",
+  };
 
-  if (!leadId) {
+  if (!leadId || !redirect) {
     return res.status(400).json({
       success: false,
       message: "leadId is required",
     });
   }
-
+  const target = redirectUrls[redirect];
+  if (!target) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid redirect type",
+    });
+  }
   try {
     await updateLeadEmailStatusByLeadId(leadId, "Clicked");
     return res.redirect(target);
@@ -115,11 +128,11 @@ const handleLeadClick = async (req, res) => {
 };
 
 app.post(
-  "/track-click/:leadId/a83f91c7e52b4d8f9a1c23e7d91f5a42",
+  "/track-click/:leadId/a83f91c7e52b4d8f9a1c23e7d91f5a42/:redirect",
   handleLeadClick,
 );
 app.get(
-  "/track-click/:leadId/a83f91c7e52b4d8f9a1c23e7d91f5a42",
+  "/track-click/:leadId/a83f91c7e52b4d8f9a1c23e7d91f5a42/:redirect",
   handleLeadClick,
 );
 
@@ -193,7 +206,7 @@ async function getEmail(EmailId) {
     const message = response.data;
     const sender = message.sender?.emailAddress?.address || "";
     const subject = message.subject || "";
-    console.log(sender,"hey i am sender")
+
     if (
       sender.toLowerCase().includes("postmaster") ||
       subject.toLowerCase().startsWith("undeliverable:")
@@ -204,81 +217,78 @@ async function getEmail(EmailId) {
 
     const body = response.data.body.content;
     const emailExists = await doesEmailExist(sender);
-    if (emailExists) {
+    // if (emailExists) {
 
-      console.log("Email exists in the lead list, so it is a reply email. Processing as a reply.");
-      await isReply(body, sender);
+    //   console.log("Email exists in the lead list, so it is a reply email. Processing as a reply.");
+    //   await isReply(body, sender);
 
-    } 
-    else {
+    // }
+    // else {
 
-      let text = convert(body)
-        .replace(/\u00A0/g, " ")
-        .trim();
-      text = text
-        .replace(/\uFEFF/g, "")
+    let text = convert(body)
+      .replace(/\u00A0/g, " ")
+      .trim();
+    text = text
+      .replace(/\uFEFF/g, "")
 
-        .replace(/\u00A0/g, " ")
-        .replace(/\r/g, "")
-        .replace(/\n/g, " ")
-        .replace(/\t/g, " ")
-        .replace(/[“”]/g, '"')
-        .replace(/[‘’]/g, "'")
-        .replace(/\s+/g, " ")
-        .trim();
+      .replace(/\u00A0/g, " ")
+      .replace(/\r/g, "")
+      .replace(/\n/g, " ")
+      .replace(/\t/g, " ")
+      .replace(/[“”]/g, '"')
+      .replace(/[‘’]/g, "'")
+      .replace(/\s+/g, " ")
+      .trim();
 
-      console.log("Clean JSON:");
-      // console.log(text);
-      let dataObject;
+    console.log("Clean JSON:");
+    // console.log(text);
+    let dataObject;
 
-      try {
-        dataObject = JSON.parse(text);
-        console.log("Parsed Object:");
-        console.log(dataObject);
-      } catch (err) {
-        console.error("Invalid JSON");
-        console.error(err.message);
-        console.log(text);
-        return;
-      }
-
-      if (!dataObject.email) {
-        console.log("No email found in payload. Skipping processing.");
-        return;
-      }
-
-      const subscribed = await isEmailSubscribed(dataObject.email);
-      if (!subscribed) {
-        console.log(
-          ` User ${dataObject.email} is unsubscribed. Skipping email processing.`,
-        );
-        return;
-      }
-
-      const emailContent = await askAI(dataObject);
-      const { resId, processingStatus } = await insertLeadListData(dataObject);
-      const unsubscribeToken = generateUnsubscribeToken(
-        resId,
-        dataObject.email,
-      );
-      const baseUrl = process.env.BASE_URL || "http://localhost:3000";
-      const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${unsubscribeToken}`;
-      const trackingUrl = `${baseUrl}/track-click/${resId}/a83f91c7e52b4d8f9a1c23e7d91f5a42`;
-      await sendMail(
-        dataObject.email,
-        emailContent,
-        unsubscribeUrl,
-        dataObject.companyName,
-        trackingUrl,
-      );
-      await insertLeadEmail(
-        emailContent,
-        resId,
-        processingStatus,
-        unsubscribeToken,
-      );
-      await updateLeadStatus(resId, "F1Sent");
+    try {
+      dataObject = JSON.parse(text);
+      console.log("Parsed Object:");
+      console.log(dataObject);
+    } catch (err) {
+      console.error("Invalid JSON");
+      console.error(err.message);
+      console.log(text);
+      return;
     }
+
+    if (!dataObject.email) {
+      console.log("No email found in payload. Skipping processing.");
+      return;
+    }
+
+    const subscribed = await isEmailSubscribed(dataObject.email);
+    if (!subscribed) {
+      console.log(
+        ` User ${dataObject.email} is unsubscribed. Skipping email processing.`,
+      );
+      return;
+    }
+
+    const emailContent = await askAI(dataObject);
+    const { resId, processingStatus } = await insertLeadListData(dataObject);
+    const unsubscribeToken = generateUnsubscribeToken(resId, dataObject.email);
+    const baseUrl = process.env.BASE_URL || "http://localhost:3000";
+    const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${unsubscribeToken}`;
+    const trackingUrl = `${baseUrl}/track-click/${resId}/a83f91c7e52b4d8f9a1c23e7d91f5a42`;
+    await sendMail(
+      dataObject.email,
+      emailContent,
+      unsubscribeUrl,
+      dataObject.companyName,
+      trackingUrl,
+    );
+    await insertLeadEmail(
+      emailContent,
+      resId,
+      processingStatus,
+      unsubscribeToken,
+    );
+    await updateLeadStatus(resId, "F1Sent");
+    // }
   } catch (err) {
     console.log(err);
     console.error(err.response ? err.response.data : err.message);

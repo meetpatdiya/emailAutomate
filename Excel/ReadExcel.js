@@ -2,7 +2,7 @@ import axios from "axios";
 import XLSX from "xlsx";
 import getAccessToken from "../Authentication/auth.js";
 import { getDeltaLink, updateDeltaLink } from "./DeltaLink.js";
-import { insertLeadListData } from "../ListData/leadListData.js";
+import { insertLeadListData,doesEmailExist } from "../ListData/leadListData.js";
 
 async function processUploadedFile() {
   try {
@@ -74,6 +74,13 @@ async function processUploadedFile() {
         const batch = rows.slice(i, i + batchSize);
 
         for (const row of batch) {
+          
+          const emailExists = await doesEmailExist(row.Email);
+          if (emailExists) {
+            console.log(`Email ${row.Email} already exists in the lead list. Skipping.`);
+            continue;
+          }
+
           await insertLeadListData({
             title: row.Title,
             firstName: row["First Name"],
@@ -94,6 +101,7 @@ async function processUploadedFile() {
             address: row["Company Address"],
             compnayPhone: row["Company Phone"],
             email: row.Email,
+            processingStatus: "New",
           });
         }
 

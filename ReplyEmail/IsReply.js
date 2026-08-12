@@ -26,14 +26,15 @@ const isReply = async (emailBody,emailAddress) => {
       
       console.log("it is positive you can further process it");
       const replyPromptResult = await ReplyPrompt(cleanReply, lastEmailContent);
-       replyEmailContent = replyPromptResult.emailContent;
+      replyEmailContent = replyPromptResult.emailContent;
       console.log(replyEmailContent);
+
     }else if(emailClassification == "NEGATIVE"){
       console.log("it is NEGETIVE so proccess is stopped and saved in sharepoint list for futher processing");
       await updateLeadEmailStatus(LeadId, "Unsubscribed");
 
     }else if(emailClassification == "UNCLEAR"){
-
+      
       console.log(" is it UNCLEAR so proccess is saved in sharepoint list for further processing");
 
     }else{

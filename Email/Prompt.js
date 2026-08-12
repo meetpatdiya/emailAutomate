@@ -24,7 +24,6 @@ Follow-up rules:
 - You can assume that privous email was written by you and was sent to the recipient.
 - Mention only the most relevant Futurrizon capability instead of listing all services.
 - End with a simple call-to-action asking if they would be open to a short discussion.
-- Keep the email under 100 words.
 - Write exactly two short paragraphs.
 `
     : `
@@ -35,7 +34,6 @@ First-email rules:
 - Personalize the email using the recipient/company information provided.
 - Briefly relate one relevant Futurrizon solution to the recipient's industry or role.
 - End with a simple call-to-action asking if they would be open to a short discussion.
-- Keep the email under 150 words.
 - Write exactly two short paragraphs.
 `;
 
@@ -90,9 +88,7 @@ Rules:
     // model: "llama-3.1-8b-instant"
     model: "openai/gpt-oss-20b",
   });
-  // console.log(
-  //     response.choices[0].message.content
-  // );
+
   console.log("********EMAIL CONTENT GENERATED*********");
   return response.choices[0].message.content;
 }

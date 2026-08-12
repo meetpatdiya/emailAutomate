@@ -24,33 +24,33 @@ for (const lead of followTwoData) {
     const emailContent = await askAI(dataObject,true);
     console.log(`Email content generated for: ${dataObject.email}`);
     console.log(emailContent);
-       try {
-        await sendEmail(
-          dataObject.email,
-          emailContent,
-          `http://localhost:3000/unsubscribe?token=${generateUnsubscribeToken(
-            id,
-            dataObject.email
-          )}`,
-          dataObject.companyName,
-          `http://localhost:3000/track?leadId=${id}`
-        );
+      //  try {
+      //   await sendEmail(
+      //     dataObject.email,
+      //     emailContent,
+      //     `http://localhost:3000/unsubscribe?token=${generateUnsubscribeToken(
+      //       id,
+      //       dataObject.email
+      //     )}`,
+      //     dataObject.companyName,
+      //     `http://localhost:3000/track?leadId=${id}`
+      //   );
 
-        console.log(`Email sent: ${dataObject.email}`);
-      } catch (err) {
-        console.error(`Email failed: ${dataObject.email}`);
-        console.error(err.message);
-        continue; 
-      }
+      //   console.log(`Email sent: ${dataObject.email}`);
+      // } catch (err) {
+      //   console.error(`Email failed: ${dataObject.email}`);
+      //   console.error(err.message);
+      //   continue; 
+      // }
 
-      try {
-        await insertLeadEmail(emailContent,id,"F2Sent",generateUnsubscribeToken(id, dataObject.email));
-        console.log(`LeadEmail inserted: ${dataObject.email}`);
-      } catch (err) {
-        console.error(`LeadEmail insertion failed: ${dataObject.email}`);
-        console.error(err.message);
-        continue;
-      }
+      // try {
+      //   await insertLeadEmail(emailContent,id,"F2Sent",generateUnsubscribeToken(id, dataObject.email));
+      //   console.log(`LeadEmail inserted: ${dataObject.email}`);
+      // } catch (err) {
+      //   console.error(`LeadEmail insertion failed: ${dataObject.email}`);
+      //   console.error(err.message);
+      //   continue;
+      // }
 
       // try {
       //   await updateLeadEmailStatus(id, "F2Sent");

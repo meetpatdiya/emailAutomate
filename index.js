@@ -11,6 +11,7 @@ import { convert } from "html-to-text";
 import askAI from "./Email/Prompt.js";
 import sendMail from "./Email/SendEmail.js";
 import RenderUnsubscribe from "./Email/RenderUnsubscribe.js";
+import isReply from "./ReplyEmail/IsReply.js";
 import {
   getLeadListData,
   insertLeadListData,
@@ -32,7 +33,7 @@ import {
 } from "./Authentication/clientCredentails.js";
 import getAccessToken from "./Authentication/auth.js";
 import processUploadedFile from "./Excel/ReadExcel.js";
-import {checkAndRenewSubscriptions} from "./Authentication/createSubscription.js"
+import { checkAndRenewSubscriptions } from "./Authentication/createSubscription.js";
 import renderUnsubscribePage from "./Email/RenderUnsubscribe.js";
 import crypto from "crypto";
 
@@ -69,16 +70,12 @@ app.post("/webhook", async (req, res) => {
   const notification = req.body.value[0];
 
   if (notification.resource.includes("/Messages")) {
-
     await getEmail(req.body.value[0].resourceData.id);
-
   } else if (notification.resource.includes("/drives")) {
-
     const parts = notification.resource.split("/");
     const driveId = parts[2];
     console.log("Drive ID:", driveId);
     await processUploadedFile();
-
   }
   return;
 });
@@ -105,7 +102,7 @@ const handleLeadClick = async (req, res) => {
     });
   }
 
-   try {
+  try {
     await updateLeadEmailStatusByLeadId(leadId, "Clicked");
     return res.redirect(target);
   } catch (err) {
@@ -116,8 +113,15 @@ const handleLeadClick = async (req, res) => {
     });
   }
 };
-app.post("/track-click/:leadId/a83f91c7e52b4d8f9a1c23e7d91f5a42",handleLeadClick);  
-app.get("/track-click/:leadId/a83f91c7e52b4d8f9a1c23e7d91f5a42", handleLeadClick);
+
+app.post(
+  "/track-click/:leadId/a83f91c7e52b4d8f9a1c23e7d91f5a42",
+  handleLeadClick,
+);
+app.get(
+  "/track-click/:leadId/a83f91c7e52b4d8f9a1c23e7d91f5a42",
+  handleLeadClick,
+);
 
 app.get("/unsubscribe", async (req, res) => {
   try {
@@ -130,8 +134,9 @@ app.get("/unsubscribe", async (req, res) => {
           isSuccess: false,
           badgeText: "Link Error",
           heading: "Invalid Unsubscribe Link",
-          message: "No unsubscribe token was provided. Please ensure you clicked the full link in your email.",
-        })
+          message:
+            "No unsubscribe token was provided. Please ensure you clicked the full link in your email.",
+        }),
       );
     }
 
@@ -145,7 +150,7 @@ app.get("/unsubscribe", async (req, res) => {
           badgeText: "Link Expired",
           heading: "Invalid or Expired Link",
           message: "This unsubscribe link is invalid or has expired.",
-        })
+        }),
       );
     }
 
@@ -157,8 +162,8 @@ app.get("/unsubscribe", async (req, res) => {
         isSuccess: true,
         badgeText: "Preferences Updated",
         heading: "You've Been Unsubscribed",
-        message: `Your email address <strong>${decoded.email || ''}</strong> has been successfully removed from our mailing list. You won't receive future emails from us.`,
-      })
+        message: `Your email address <strong>${decoded.email || ""}</strong> has been successfully removed from our mailing list. You won't receive future emails from us.`,
+      }),
     );
   } catch (err) {
     console.error("Error processing unsubscribe request:", err);
@@ -168,8 +173,9 @@ app.get("/unsubscribe", async (req, res) => {
         isSuccess: false,
         badgeText: "Server Error",
         heading: "Error Processing Request",
-        message: "An unexpected error occurred while attempting to process your unsubscribe request. Please try again later.",
-      })
+        message:
+          "An unexpected error occurred while attempting to process your unsubscribe request. Please try again later.",
+      }),
     );
   }
 });
@@ -180,13 +186,14 @@ async function getEmail(EmailId) {
     const response = await axios.get(
       `https://graph.microsoft.com/v1.0/users/${process.env.SENDER_EMAIL}/messages/${EmailId}`,
       {
-       headers: { Authorization: `Bearer ${accessToken}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
       },
     );
 
     const message = response.data;
     const sender = message.sender?.emailAddress?.address || "";
     const subject = message.subject || "";
+    console.log(sender,"hey i am sender")
     if (
       sender.toLowerCase().includes("postmaster") ||
       subject.toLowerCase().startsWith("undeliverable:")
@@ -196,75 +203,91 @@ async function getEmail(EmailId) {
     }
 
     const body = response.data.body.content;
-    let text = convert(body)
-      .replace(/\u00A0/g, " ")
-      .trim();
-    text = text
-      .replace(/\uFEFF/g, "")
+    const emailExists = await doesEmailExist(sender);
+    if (emailExists) {
 
-      .replace(/\u00A0/g, " ")
-      .replace(/\r/g, "")
-      .replace(/\n/g, " ")
-      .replace(/\t/g, " ")
-      .replace(/[“”]/g, '"')
-      .replace(/[‘’]/g, "'")
-      .replace(/\s+/g, " ")
-      .trim();
+      console.log("Email exists in the lead list, so it is a reply email. Processing as a reply.");
+      await isReply(body, sender);
 
-    console.log("Clean JSON:");
-    // console.log(text);
-    let dataObject;
+    } 
+    else {
 
-    try {
-      dataObject = JSON.parse(text);
-      console.log("Parsed Object:");
-      console.log(dataObject);
-    } catch (err) {
-      console.error("Invalid JSON");
-      console.error(err.message);
-      console.log(text);
-      return;
-    }
+      let text = convert(body)
+        .replace(/\u00A0/g, " ")
+        .trim();
+      text = text
+        .replace(/\uFEFF/g, "")
 
-    if (!dataObject.email) {
-      console.log("No email found in payload. Skipping processing.");
-      return;
-    }
- 
-    // const emailExists = await doesEmailExist(dataObject.email);
-    // if (emailExists) {
-    //   console.log(
-    //     `Email ${dataObject.email} already exists in SharePoint. Skipping storing data in SharePoint and email processing.`,
-    //   );
-    //   return;
-    // }
+        .replace(/\u00A0/g, " ")
+        .replace(/\r/g, "")
+        .replace(/\n/g, " ")
+        .replace(/\t/g, " ")
+        .replace(/[“”]/g, '"')
+        .replace(/[‘’]/g, "'")
+        .replace(/\s+/g, " ")
+        .trim();
 
-    const subscribed = await isEmailSubscribed(dataObject.email);
-    if (!subscribed) {
-      console.log(
-        ` User ${dataObject.email} is unsubscribed. Skipping email processing.`,
+      console.log("Clean JSON:");
+      // console.log(text);
+      let dataObject;
+
+      try {
+        dataObject = JSON.parse(text);
+        console.log("Parsed Object:");
+        console.log(dataObject);
+      } catch (err) {
+        console.error("Invalid JSON");
+        console.error(err.message);
+        console.log(text);
+        return;
+      }
+
+      if (!dataObject.email) {
+        console.log("No email found in payload. Skipping processing.");
+        return;
+      }
+
+      const subscribed = await isEmailSubscribed(dataObject.email);
+      if (!subscribed) {
+        console.log(
+          ` User ${dataObject.email} is unsubscribed. Skipping email processing.`,
+        );
+        return;
+      }
+
+      const emailContent = await askAI(dataObject);
+      const { resId, processingStatus } = await insertLeadListData(dataObject);
+      const unsubscribeToken = generateUnsubscribeToken(
+        resId,
+        dataObject.email,
       );
-      return;
+      const baseUrl = process.env.BASE_URL || "http://localhost:3000";
+      const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${unsubscribeToken}`;
+      const trackingUrl = `${baseUrl}/track-click/${resId}/a83f91c7e52b4d8f9a1c23e7d91f5a42`;
+      await sendMail(
+        dataObject.email,
+        emailContent,
+        unsubscribeUrl,
+        dataObject.companyName,
+        trackingUrl,
+      );
+      await insertLeadEmail(
+        emailContent,
+        resId,
+        processingStatus,
+        unsubscribeToken,
+      );
+      await updateLeadStatus(resId, "F1Sent");
     }
-
-    const emailContent = await askAI(dataObject);
-    const { resId, processingStatus } = await insertLeadListData(dataObject);
-    const unsubscribeToken = generateUnsubscribeToken(resId, dataObject.email);
-    const baseUrl = process.env.BASE_URL || "http://localhost:3000";
-    const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${unsubscribeToken}`;
-    const trackingUrl = `${baseUrl}/track-click/${resId}/a83f91c7e52b4d8f9a1c23e7d91f5a42`;
-    await sendMail(dataObject.email, emailContent, unsubscribeUrl, dataObject.companyName, trackingUrl);
-    await insertLeadEmail(emailContent, resId, processingStatus, unsubscribeToken);
-    await updateLeadStatus(resId, "F1Sent");
   } catch (err) {
     console.log(err);
     console.error(err.response ? err.response.data : err.message);
   }
 }
 
-app.listen(3000,async () => {
+app.listen(3000, async () => {
   console.log("The app is listening on port 3000");
-   try {
+  try {
     await checkAndRenewSubscriptions();
     setInterval(
       async () => {
@@ -274,9 +297,8 @@ app.listen(3000,async () => {
           console.error("Subscription renewal error:", err);
         }
       },
-      15 * 60 * 1000
+      15 * 60 * 1000,
     );
-
   } catch (err) {
     console.error("Initial subscription check failed:", err);
   }

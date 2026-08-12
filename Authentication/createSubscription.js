@@ -23,7 +23,7 @@ async function createSubscription(type, resource, changeType) {
         },
       },
     );
-    console.log("🔥 GRAPH SUBSCRIPTION CREATED:");
+    console.log("GRAPH SUBSCRIPTION CREATED:");
     // console.log(JSON.stringify(subscription, null, 2));
     // console.log(type, "'s Subscription created successfully");
     return response.data;
@@ -179,16 +179,5 @@ async function getSubscriptionDetail() {
     ...item.fields,
   }));
 }
-// await createSubscription(
-//   "Mailbox",
-//   `/users/${process.env.SENDER_EMAIL}/mailFolders('Inbox')/messages`,
-//   "created",
-// );
-
-// await createSubscription(
-//   "Library",
-//   `/drives/${process.env.LEAD_LIBRARY_ID}/root`,
-//   "updated",
-// );
 
 export { checkAndRenewSubscriptions };

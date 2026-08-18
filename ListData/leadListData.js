@@ -2,6 +2,7 @@ import {
   credentialName,
   clientName,
 } from "../Authentication/clientCredentails.js";
+import getScheduledAt from "../Scheduler/Sheduler.js";
 import dotenv from "dotenv";
 dotenv.config();
 async function getLeadListData() {
@@ -12,19 +13,18 @@ async function getLeadListData() {
     //  console.log(site.id);
 
     // const list = await clientName
-    //   .api(`/sites/${process.env.SITE_ID}/lists`)
+    //   .api(`/sites/${process.env.EMAIL_SCHEDULE_ID}/lists`)
     //   .get();
     // console.log(list.value);
     const items = await clientName
       .api(
-        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_REPLIES_ID}/items`,
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`,
       )
       .select("id")
       // .expand(
       //   "fields($select=Title,field_0,field_1,Email,field_17,field_3,field_8,field_7,field_10,ProcessingStatus)",
       // )
       .expand("fields")
-      //  .filter("fields/ProcessingStatus eq 'New'")
       .top(1)
       .get();
 
@@ -34,14 +34,6 @@ async function getLeadListData() {
   }
 }
 async function insertLeadListData(dataObject) {
-  // const exists = await doesEmailExist(dataObject.email);
-  // if (exists) {
-  //   console.log(
-  //     `Lead email '${dataObject.email}' already exists in SharePoint list. Skipping insertion.`,
-  //   );
-  //   return { resId: null, processingStatus: null, skipped: true };
-  // }
-
   try {
     const site = await clientName
       .api(`/sites/${process.env.HOST_NAME}:/sites/${process.env.SITE_NAME}`)
@@ -50,6 +42,8 @@ async function insertLeadListData(dataObject) {
     const list = await clientName
       .api(`/sites/${process.env.SITE_ID}/lists`)
       .get();
+
+    const scheduledAt = await getScheduledAt(dataObject.country);
 
     const response = await clientName
       .api(
@@ -76,8 +70,13 @@ async function insertLeadListData(dataObject) {
           field_17: dataObject.address || null,
           field_18: Number(dataObject.compnayPhone) || null,
           Email: dataObject.email || null,
-          ProcessingStatus: dataObject.processingStatus || "F1Sent",
+          ProcessingStatus: dataObject.processingStatus || "New",
           EmailStatus: "Subscribed",
+          ScheduledAt:
+            scheduledAt ||
+            new Date(Date.now() + 24 * 60 * 60 * 1000)
+              .toISOString()
+              .split("T")[0] + "T09:00:00Z",
         },
       });
 
@@ -117,11 +116,10 @@ async function updateLeadStatus(itemId, newStatus) {
         await clientName
           .api(
             `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_EMAIL_ID}/items/${emailHistoryItemId}/fields`,
-          ) 
+          )
           .patch({
             Subject: "Follow-up1",
           });
-
       } else {
         console.log(`No Email History item found for LeadId ${itemId}`);
       }
@@ -336,137 +334,131 @@ async function getFollowTwoData() {
       .expand("fields")
       .filter(filter)
       .get();
-      // console.log(items.value)
-      return items.value;
+    // console.log(items.value)
+    return items.value;
   } catch (err) {
     console.log(err);
   }
 }
 
 async function getLeadEmailIdByEmail(emailAddress) {
-    try {
-        if (!emailAddress) {
-            return null;
-        }
-
-        const response = await clientName
-            .api(`/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`)
-            .query({
-                $expand: "fields",
-                $filter: `fields/Email eq '${emailAddress}'`,
-                $top: 1
-            })
-            .get();
-
-        if (!response.value || response.value.length === 0) {
-            console.log(`No LeadEmail found for: ${emailAddress}`);
-            return null;
-        }
-
-        const leadEmailId = response.value[0].id;
-        
-        console.log(
-            `LeadEmail ID for ${emailAddress}: ${leadEmailId}`
-        );
-
-        return leadEmailId;
-
-    } catch (error) {
-        console.error(
-            `Error finding LeadEmail for ${emailAddress}:`,
-            error.message
-        );
-
-        throw error;
+  try {
+    if (!emailAddress) {
+      return null;
     }
+
+    const response = await clientName
+      .api(
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`,
+      )
+      .query({
+        $expand: "fields",
+        $filter: `fields/Email eq '${emailAddress}'`,
+        $top: 1,
+      })
+      .get();
+
+    if (!response.value || response.value.length === 0) {
+      console.log(`No LeadEmail found for: ${emailAddress}`);
+      return null;
+    }
+
+    const leadEmailId = response.value[0].id;
+
+    console.log(`LeadEmail ID for ${emailAddress}: ${leadEmailId}`);
+
+    return leadEmailId;
+  } catch (error) {
+    console.error(
+      `Error finding LeadEmail for ${emailAddress}:`,
+      error.message,
+    );
+
+    throw error;
+  }
 }
 
 const getLastEmailContent = async (LeadId) => {
-    try {
-        if (!LeadId) {
-            return null;
-        }
-
-        const response = await clientName
-            .api(
-                `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_EMAIL_ID}/items`
-            )
-            .query({
-                $expand: "fields",
-                $filter: `fields/LeadIdLookupId eq ${LeadId}`,
-                $orderby: "fields/Sequence desc",
-                $top: 1,
-            })
-            .get();
-
-        if (!response.value || response.value.length === 0) {
-            console.log(`No LeadEmail found for LeadId: ${LeadId}`);
-            return null;
-        }
-
-        const item = response.value[0];
-
-        const emailContent = item.fields?.EmailContent;
-
-        console.log(
-            `Last email found for LeadId ${LeadId}, Sequence: ${item.fields?.Sequence} `
-        );
-
-        return emailContent || null;
-
-    } catch (error) {
-        console.error(
-            `Error getting last email content for LeadId ${LeadId}:`,
-            error.message
-        );
-
-        throw error;
+  try {
+    if (!LeadId) {
+      return null;
     }
+
+    const response = await clientName
+      .api(
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_EMAIL_ID}/items`,
+      )
+      .query({
+        $expand: "fields",
+        $filter: `fields/LeadIdLookupId eq ${LeadId}`,
+        $orderby: "fields/Sequence desc",
+        $top: 1,
+      })
+      .get();
+
+    if (!response.value || response.value.length === 0) {
+      console.log(`No LeadEmail found for LeadId: ${LeadId}`);
+      return null;
+    }
+
+    const item = response.value[0];
+
+    const emailContent = item.fields?.EmailContent;
+
+    console.log(
+      `Last email found for LeadId ${LeadId}, Sequence: ${item.fields?.Sequence} `,
+    );
+
+    return emailContent || null;
+  } catch (error) {
+    console.error(
+      `Error getting last email content for LeadId ${LeadId}:`,
+      error.message,
+    );
+
+    throw error;
+  }
 };
-  const insertLeadReply = async ({
-    LeadId,
-    EmailAddress,
-    UserReply,
-    Classification,
-    EmailContent = null,
+const insertLeadReply = async ({
+  LeadId,
+  EmailAddress,
+  UserReply,
+  Classification,
+  EmailContent = null,
 }) => {
-    try {
-        const response = await clientName
-            .api(
-                `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_REPLIES_ID}/items`
-            )
-            .post({
-                fields: {
-                    LeadIdLookupId: LeadId,
-                    EmailAddress: EmailAddress,
-                    ReplyText: UserReply,
-                    Classification: Classification,
-                    NextEmailContent: EmailContent,
-                },
-            });
+  try {
+    const response = await clientName
+      .api(
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_REPLIES_ID}/items`,
+      )
+      .post({
+        fields: {
+          LeadIdLookupId: LeadId,
+          EmailAddress: EmailAddress,
+          ReplyText: UserReply,
+          Classification: Classification,
+          NextEmailContent: EmailContent,
+        },
+      });
 
-        console.log(
-            `LeadReply inserted successfully for ${EmailAddress}`
-        );
+    console.log(`LeadReply inserted successfully for ${EmailAddress}`);
 
-        return response;
+    return response;
+  } catch (error) {
+    console.error(
+      `Error inserting LeadReply for ${EmailAddress}:`,
+      error.message,
+    );
 
-    } catch (error) {
-
-        console.error(
-            `Error inserting LeadReply for ${EmailAddress}:`,
-            error.message
-        );
-
-        throw error;
-    }
+    throw error;
+  }
 };
 
 async function getNewLeadListData() {
   try {
     const items = await clientName
       .api(
-        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`,
       )
       .query({
         $expand: "fields",
@@ -479,13 +471,58 @@ async function getNewLeadListData() {
   } catch (error) {
     console.error(
       "Error fetching LeadList data with ProcessingStatus = New:",
-      error
+      error,
     );
     return [];
   }
 }
+async function getLeadNameEmail(ID) {
+  try {
+    const items = await clientName
+      .api(
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${ID}/`,
+      )
+      .expand("fields($select=Email,field_0,field_3)")
+      .top(1)
+      .get();
+    return items.fields;
+  } catch (err) {
+    console.error(err);
+  }
+}
 
-  //  getLeadListData();
+async function isAlreadyClicked(ID) {
+  try {
+    const items = await clientName
+      .api(
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_EMAIL_ID}/items/`,
+      )
+      .expand("fields($select=LeadId,Status)")
+      .filter(`fields/LeadId eq '${ID}' and fields/Status eq 'Clicked'`)
+      .top(1)
+      .get();
+    return items.value.length >= 1;
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+async function isAlreadyReplied(ID) {
+  try {
+    const items = await clientName
+      .api(
+        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items/${ID}`,
+      )
+      .expand("fields($select=Id,ProcessingStatus)")
+      .get();
+    return items.fields.ProcessingStatus === "Replied";
+  } catch (err) {
+    console.error(err);
+    return false;
+  }
+}
+
+// getLeadListData();
 export {
   getLeadListData,
   insertLeadListData,
@@ -495,6 +532,9 @@ export {
   isLeadSubscribed,
   updateLeadEmailStatus,
   updateLeadEmailStatusByLeadId,
+  getLeadNameEmail,
+  isAlreadyClicked,
+  isAlreadyReplied,
   doesEmailExist,
   getFollowTwoData,
   getLeadEmailIdByEmail,

@@ -4,23 +4,16 @@ import dotenv from "dotenv";
 dotenv.config();
 
 const clientGroQ = new Groq({
-    apiKey: process.env.GROQ_API,
+  apiKey: process.env.GROQ_API,
 });
 
-
-const GenerateReplyEmail = async (
-    ReplyText,
-    previousEmailContent,
-) => {
-
-    try {
-
-        const response = await clientGroQ.chat.completions.create({
-
-            messages: [
-                {
-                    role: "system",
-                    content: `
+const GenerateReplyEmail = async (ReplyText, previousEmailContent) => {
+  try {
+    const response = await clientGroQ.chat.completions.create({
+      messages: [
+        {
+          role: "system",
+          content: `
 You are an expert B2B email writer.
 
 The recipient has replied positively to a previous business email.
@@ -68,12 +61,6 @@ PREVIOUS EMAIL
 ${previousEmailContent || "No previous email content is available."}
 
 --------------------------------------------------
-RECIPIENT'S REPLY
---------------------------------------------------
-
-${ReplyText}
-
---------------------------------------------------
 TASK
 --------------------------------------------------
 
@@ -112,36 +99,30 @@ Use exactly this structure:
                 }
             ],
 
-            model: "llama-3.3-70b-versatile",
-            temperature: 0.7,
-            response_format: {
-                type: "json_object"
-            }
-        });
+      //  model: "openai/gpt-oss-20b",
+      model: "groq/compound",
+      temperature: 0.7,
+      response_format: {
+        type: "json_object",
+      },
+    });
 
-        const content = response.choices[0].message.content;
+    const content = response.choices[0].message.content;
 
-        const result = JSON.parse(content);
+    const result = JSON.parse(content);
 
-        console.log(
-            "******** POSITIVE REPLY EMAIL GENERATED *********"
-        );
+    console.log("******** POSITIVE REPLY EMAIL GENERATED *********");
+    console.log("ReplyText:", ReplyText.length);
+    console.log("PreviousEmail:", previousEmailContent?.length || 0);
+    console.log("Subject:", result.subject);
+    console.log("Email Content:", result.emailContent);
 
-        console.log("Subject:", result.subject);
-        console.log("Email Content:", result.emailContent);
+    return result;
+  } catch (error) {
+    console.error("Error generating reply email:", error.message);
 
-        return result;
-
-    } catch (error) {
-
-        console.error(
-            "Error generating reply email:",
-            error.message
-        );
-
-        throw error;
-    }
+    throw error;
+  }
 };
-
 
 export default GenerateReplyEmail;

@@ -12,6 +12,7 @@ import askAI from "./Email/Prompt.js";
 import sendMail from "./Email/SendEmail.js";
 import RenderUnsubscribe from "./Email/RenderUnsubscribe.js";
 import isReply from "./ReplyEmail/IsReply.js";
+import sendClick from "./Email/ClickEmail.js";
 import {
   getLeadListData,
   insertLeadListData,
@@ -22,6 +23,10 @@ import {
   doesEmailExist,
   updateLeadEmailStatusByLeadId,
   getFollowTwoData,
+  getLeadNameEmail,
+  isAlreadyClicked,
+  isAlreadyReplied,
+  isLeadSubscribed,
 } from "./ListData/leadListData.js";
 import {
   generateUnsubscribeToken,
@@ -36,6 +41,7 @@ import processUploadedFile from "./Excel/ReadExcel.js";
 import { checkAndRenewSubscriptions } from "./Authentication/createSubscription.js";
 import renderUnsubscribePage from "./Email/RenderUnsubscribe.js";
 import crypto from "crypto";
+import processScheduledEmails from "./Scheduler/ScheduledEmailJob.js";
 
 const trackingToken = crypto.randomBytes(16).toString("hex");
 const app = express();
@@ -98,8 +104,8 @@ const handleLeadClick = async (req, res) => {
     book: "https://calendly.com/futurrizon/30min",
     instagram: "https://www.instagram.com/futurrizon",
     linkedin: "https://www.linkedin.com/company/futurrizon-technologies",
-    talk:"https://www.linkedin.com/in/yasheshnagori",
-    explore:"https://futurrizon.com/",
+    talk: "https://www.linkedin.com/in/yasheshnagori",
+    explore: "https://futurrizon.com/",
   };
 
   if (!leadId || !redirect) {
@@ -116,7 +122,24 @@ const handleLeadClick = async (req, res) => {
     });
   }
   try {
+    const isClicked = await isAlreadyClicked(leadId);
+    const isSubscribed = await isLeadSubscribed(leadId);
+    const isReplied = await isAlreadyReplied(leadId);
+    if (isClicked) {
+      console.log("Lead is Already Clicked so skipping LeadId:", leadId);
+      return res.redirect(target);
+    }
+    if (!isSubscribed) {
+      console.log("Lead is Unsubscibed so skipping leadId: ", leadId);
+      return res.redirect(target);
+    }
+    if (isReplied) {
+      console.log("Lead is Replied so skipping leadId: ", leadId);
+      return res.redirect(target);
+    }
     await updateLeadEmailStatusByLeadId(leadId, "Clicked");
+    const output = await getLeadNameEmail(leadId);
+    await sendClick(output.Email, output.field_3, output.field_0);
     return res.redirect(target);
   } catch (err) {
     console.error("Error updating lead click status:", err);
@@ -218,13 +241,11 @@ async function getEmail(EmailId) {
     const body = response.data.body.content;
     const emailExists = await doesEmailExist(sender);
     // if (emailExists) {
-
-    //   console.log("Email exists in the lead list, so it is a reply email. Processing as a reply.");
+    //   console.log(
+    //     "Email exists in the lead list, so it is a reply email. Processing as a reply.",
+    //   );
     //   await isReply(body, sender);
-
-    // }
-    // else {
-
+    // } else {
     let text = convert(body)
       .replace(/\u00A0/g, " ")
       .trim();
@@ -247,7 +268,7 @@ async function getEmail(EmailId) {
     try {
       dataObject = JSON.parse(text);
       console.log("Parsed Object:");
-      console.log(dataObject);
+      // console.log(dataObject);
     } catch (err) {
       console.error("Invalid JSON");
       console.error(err.message);
@@ -268,8 +289,8 @@ async function getEmail(EmailId) {
       return;
     }
 
-    const emailContent = await askAI(dataObject);
     const { resId, processingStatus } = await insertLeadListData(dataObject);
+    const emailContent = await askAI(dataObject);
     const unsubscribeToken = generateUnsubscribeToken(resId, dataObject.email);
     const baseUrl = process.env.BASE_URL || "http://localhost:3000";
     const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${unsubscribeToken}`;
@@ -288,6 +309,8 @@ async function getEmail(EmailId) {
       unsubscribeToken,
     );
     await updateLeadStatus(resId, "F1Sent");
+
+
     // }
   } catch (err) {
     console.log(err);
@@ -311,5 +334,21 @@ app.listen(3000, async () => {
     );
   } catch (err) {
     console.error("Initial subscription check failed:", err);
+  }
+ try {
+    console.log("Starting email scheduler...");
+    await processScheduledEmails();
+    console.log("Initial scheduled email processing completed");
+    setInterval(async () => {
+      try {
+        console.log("inside scheduler....");
+        await processScheduledEmails();
+        console.log("Scheduled email processing completed");
+      } catch (error) {
+        console.error("Error occurred while scheduling emails:", error);
+      }
+    }, 10 * 60 * 1000);
+  } catch (error) {
+    console.log("Error occured while scheduling emails: ",error)
   }
 });

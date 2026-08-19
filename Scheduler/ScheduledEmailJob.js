@@ -3,6 +3,7 @@ import sendMail from "../Email/SendEmail.js";
 import askAI from "../Email/Prompt.js";
 import { insertLeadEmail, updateLeadStatus } from "../ListData/leadListData.js";
 import { generateUnsubscribeToken } from "../Authentication/unsubscribeToken.js";
+import { getSharedMailBoxes } from "../ListData/Updater.js";
 
 async function processScheduledEmails() {
   try {
@@ -21,7 +22,7 @@ async function processScheduledEmails() {
       .get();
 
     const leads = response.value || [];
-
+    const mailboxes = await getSharedMailBoxes();
     console.log(`Found ${leads.length} scheduled leads`);
 
     for (const item of leads) {
@@ -34,6 +35,9 @@ async function processScheduledEmails() {
 
         const resId = item.id;
 
+        const mailIndex = resId%mailboxes.length;
+        const senderEmail = mailIndex[mailIndex];
+        
         const unsubscribeToken = generateUnsubscribeToken(resId, lead.Email);
 
         const baseUrl = process.env.BASE_URL || "http://localhost:3000";
@@ -43,6 +47,7 @@ async function processScheduledEmails() {
         const trackingUrl = `${baseUrl}/track-click/${resId}/a83f91c7e52b4d8f9a1c23e7d91f5a42`;
 
         await sendMail(
+          senderEmail,
           lead.Email,
           emailContent,
           unsubscribeUrl,

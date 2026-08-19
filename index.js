@@ -28,6 +28,7 @@ import {
   isAlreadyReplied,
   isLeadSubscribed,
 } from "./ListData/leadListData.js";
+import { getSharedMailBoxes } from "./ListData/Updater.js";
 import {
   generateUnsubscribeToken,
   verifyUnsubscribeToken,
@@ -290,12 +291,15 @@ async function getEmail(EmailId) {
     }
 
     const { resId, processingStatus } = await insertLeadListData(dataObject);
+    const mailboxes = await getSharedMailBoxes();
+    const senderMail = mailboxes[resId%mailboxes.length];
     const emailContent = await askAI(dataObject);
     const unsubscribeToken = generateUnsubscribeToken(resId, dataObject.email);
     const baseUrl = process.env.BASE_URL || "http://localhost:3000";
     const unsubscribeUrl = `${baseUrl}/unsubscribe?token=${unsubscribeToken}`;
     const trackingUrl = `${baseUrl}/track-click/${resId}/a83f91c7e52b4d8f9a1c23e7d91f5a42`;
     await sendMail(
+      senderMail,
       dataObject.email,
       emailContent,
       unsubscribeUrl,

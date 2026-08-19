@@ -16,10 +16,8 @@ async function getScheduledAt(country) {
     }
 
     const schedule = scheduleResponse.value[0].fields;
-    const timeZone = schedule.TimeZone;
     const sendHour = Number(schedule.SendHour);
-
-    const now = DateTime.now().setZone(timeZone);
+    const now = DateTime.now().setZone("Asia/Kolkata");
 
     let scheduledTime = now.set({
       hour: sendHour,

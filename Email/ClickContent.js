@@ -9,7 +9,8 @@ There's no obligation to work with us afterward.
 
 If you'd like us to take a look, you can grab a slot here:
 
-<a href="https://www.linkedin.com/in/yasheshnagori"><button>Book a Free Review</button></a>
+<a href="https://calendly.com/futurrizon/30min"><button>Book a Free Review</button></a>
+<a href="https://futurrizon.com/"><button>Visit Solution</button></a>
 
 Best,
 Futurrizon Technologies

@@ -12,23 +12,23 @@ async function getLeadListData() {
     //   .get();
     //  console.log(site.id);
 
-    // const list = await clientName
-    //   .api(`/sites/${process.env.EMAIL_SCHEDULE_ID}/lists`)
-    //   .get();
-    // console.log(list.value);
-    const items = await clientName
-      .api(
-        `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`,
-      )
-      .select("id")
-      // .expand(
-      //   "fields($select=Title,field_0,field_1,Email,field_17,field_3,field_8,field_7,field_10,ProcessingStatus)",
-      // )
-      .expand("fields")
-      .top(1)
+    const list = await clientName
+      .api(`/sites/${process.env.SITE_ID}/lists`)
       .get();
+    console.log(list.value);
+    // const items = await clientName
+    //   .api(
+    //     `/sites/${process.env.SITE_ID}/lists/${process.env.LEAD_LIST_ID}/items`,
+    //   )
+    //   .select("id")
+    //   // .expand(
+    //   //   "fields($select=Title,field_0,field_1,Email,field_17,field_3,field_8,field_7,field_10,ProcessingStatus)",
+    //   // )
+    //   .expand("fields")
+    //   .top(1)
+    //   .get();
 
-    console.log(items.value);
+    // console.log(items.value);
   } catch (err) {
     console.error(err);
   }

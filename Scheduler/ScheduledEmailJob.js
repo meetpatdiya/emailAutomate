@@ -27,7 +27,7 @@ async function processScheduledEmails() {
 
     for (const item of leads) {
       const lead = item.fields;
-
+      
       try {
         console.log(`Sending email to: ${lead.Email}`);
 
@@ -36,7 +36,7 @@ async function processScheduledEmails() {
         const resId = item.id;
 
         const mailIndex = resId%mailboxes.length;
-        const senderEmail = mailIndex[mailIndex];
+        const senderEmail = mailboxes[mailIndex];
         
         const unsubscribeToken = generateUnsubscribeToken(resId, lead.Email);
 
@@ -51,7 +51,7 @@ async function processScheduledEmails() {
           lead.Email,
           emailContent,
           unsubscribeUrl,
-          lead.CompanyName,
+          lead.field_3,
           trackingUrl,
         );
 

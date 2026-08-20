@@ -75,11 +75,11 @@ async function processUploadedFile() {
 
         for (const row of batch) {
           
-          const emailExists = await doesEmailExist(row.Email);
-          if (emailExists) {
-            console.log(`Email ${row.Email} already exists in the lead list. Skipping.`);
-            continue;
-          }
+          // const emailExists = await doesEmailExist(row.Email);
+          // if (emailExists) {
+          //   console.log(`Email ${row.Email} already exists in the lead list. Skipping.`);
+          //   continue;
+          // }
 
           await insertLeadListData({
             title: row.Title,

@@ -235,6 +235,7 @@ async function getEmail(EmailId) {
       sender.toLowerCase().includes("postmaster") ||
       subject.toLowerCase().startsWith("undeliverable:")
     ) {
+      console.log(sender,": subject: ",subject)
       console.log("Ignoring system bounce notification:", subject);
       return;
     }

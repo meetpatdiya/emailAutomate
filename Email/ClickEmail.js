@@ -1,7 +1,7 @@
 import clickContent from "./ClickContent.js";
 import { clientName } from "../Authentication/clientCredentails.js";
 const sendClick = async (emailAddress,compnanyName,firstName) => {
-    const content = await clickContent(firstName)
+    const content = await clickContent(emailAddress,firstName)
   try {
     await clientName.api(`/users/${process.env.SENDER_EMAIL}/sendMail`).post({
       message: {
